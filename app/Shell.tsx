@@ -294,7 +294,7 @@ export function Shell({
         <footer>
           <div className="wrap">
             <strong>아빠가 갈 곳</strong>
-            <span>자료 제공 · GenRank, 행정안전부 공중화장실 정보</span>
+            <span>출처: GenRank.com, 행정안전부 공중화장실 정보</span>
             <button onClick={() => show("search")}>
               <Icon name="search" />
               다른 장소 찾기
