@@ -4,6 +4,7 @@ import areas from "../data/areas.json";
 import totals from "../data/national.json";
 import {
   priority,
+  mergeRooms,
   type Referral,
   type Place,
   type Room,
@@ -20,23 +21,31 @@ export const lookup = new Map(
 );
 export function references(p: Place, rows: Question[]) {
   return rows
-    .filter((q) => q.names.some((n) => lookup.get(n) === p))
+    .filter((q) => q.names.some((n) => lookup.get(n)?.name === p.name))
     .sort((a, b) => b.week.localeCompare(a.week));
 }
 export function alternatives(p: Place) {
   const local = places
-    .filter((a) => a.region === p.region && a !== p)
-    .flatMap((a) => a.rooms.filter((r) => r.kind === "men"));
-  return [...local, ...(areas as Record<string, Room[]>)[p.region]].sort(
-    (a, b) => priority(p.rooms, a) - priority(p.rooms, b),
-  );
+    .filter((a) => a.region === p.region && a.name !== p.name)
+    .flatMap((a) =>
+      a.rooms
+        .filter((r) => r.kind === "men")
+        .map((r) => ({ ...r, placeName: a.name })),
+    );
+  const used = new Set(p.rooms.flatMap((r) => r.ids ?? [r.id]));
+  return mergeRooms([
+    ...local,
+    ...((areas as Record<string, Room[]>)[p.region] ?? []),
+  ])
+    .filter((r) => !(r.ids ?? [r.id]).some((id) => used.has(id)))
+    .sort((a, b) => priority(p.rooms, a) - priority(p.rooms, b));
 }
 export function evidence(p: Place, rows: Question[]): Referral {
   const refs = references(p, rows);
   const hits = refs
     .flatMap((q) =>
       q.answers
-        .filter((a) => a.names.some((n) => lookup.get(n) === p))
+        .filter((a) => a.names.some((n) => lookup.get(n)?.name === p.name))
         .map((a) => ({ q, a })),
     )
     .sort((x, y) => y.q.week.localeCompare(x.q.week) || y.a.time - x.a.time);
@@ -53,7 +62,7 @@ export function evidence(p: Place, rows: Question[]): Referral {
     model: a?.model ?? "",
     quote: a?.model
       ? (a.names
-          .filter((n) => lookup.get(n) === p)
+          .filter((n) => lookup.get(n)?.name === p.name)
           .map((n) => a.lines[n])
           .find(Boolean) ?? "")
       : "",
@@ -78,7 +87,7 @@ export function newcomers(rows: Question[]) {
 export function nextPlace(p: Place, rows: Question[]) {
   function next(group: Place[]) {
     return group.length > 1
-      ? group[(group.indexOf(p) + 1) % group.length]
+      ? group[(group.findIndex((a) => a.name === p.name) + 1) % group.length]
       : undefined;
   }
   const local = next(places.filter((other) => other.region === p.region));

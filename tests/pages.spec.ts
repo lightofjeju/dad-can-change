@@ -25,8 +25,8 @@ test("첫 HTML, 사이트맵, OG 이미지", async ({ request }) => {
     );
     if (path === "/") {
       expect(html).toContain('class="picker"');
-      expect(html).toContain("Gemini 3.5 Flash Lite");
-      expect(html).toContain("이번 주에 새로 추천된 곳");
+      expect(html).toContain("근거 질문 보기");
+      expect(html).toContain("새 문");
     }
     if (path.startsWith("/r/") || path.startsWith("/q/")) {
       const key = decodeURIComponent(path.slice(3));
@@ -55,4 +55,16 @@ test("첫 HTML, 사이트맵, OG 이미지", async ({ request }) => {
     const result = await request.get(new URL(image).pathname);
     expect(result.headers()["content-type"]).toContain("image/png");
   }
+});
+test("별칭은 정식 주소로 보내고 집계 그림은 PNG로 제공한다", async ({
+  request,
+}) => {
+  const res = await request.get(pathFor("어린이대공원"), { maxRedirects: 0 });
+  expect(res.status()).toBe(308);
+  expect(decodeURIComponent(res.headers().location)).toContain(
+    "/p/서울어린이대공원",
+  );
+  const image = await request.get("/image/fact");
+  expect(image.headers()["content-type"]).toContain("image/png");
+  expect((await image.body()).length).toBeGreaterThan(10000);
 });

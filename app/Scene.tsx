@@ -90,11 +90,13 @@ export function Scene({
   id,
   kind,
   drag,
+  year,
 }: {
   id: string;
   open: boolean;
   kind: Kind;
   drag: number;
+  year: string;
 }) {
   return (
     <span className="set" aria-hidden="true">
@@ -103,7 +105,10 @@ export function Scene({
       <span className="floor" />
       <span className="frame">
         <span className="inside">
-          <span className="roomName">남자화장실</span>
+          <span className="roomName">
+            {kind === "men" ? wall.men : "남자화장실"}
+            {year && <b>{year}년 기록</b>}
+          </span>
           {kind === "men" ? (
             <span className="station">
               <span className="baby">
@@ -124,8 +129,12 @@ export function Scene({
             </span>
           ) : (
             <span className="outline">
-              <span className="paper">
-                <b>기저귀 교환대</b>
+              <span
+                className={
+                  kind === "unknown" ? "paper missingLocation" : "paper"
+                }
+              >
+                {kind !== "unknown" && <b>기저귀 교환대</b>}
                 {wall[kind]}
               </span>
             </span>

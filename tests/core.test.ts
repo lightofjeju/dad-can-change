@@ -1,7 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aggregate, classify, phone, priority, summarize } from "../lib/core";
-import { places, saved, national } from "../lib/catalog";
+import {
+  aggregate,
+  classify,
+  mergeRooms,
+  phone,
+  primary,
+  priority,
+  room,
+  summarize,
+} from "../lib/core";
+import {
+  alternatives,
+  lookup,
+  places,
+  references,
+  saved,
+  national,
+} from "../lib/catalog";
+import map from "../data/place-map.json";
 
 test("네 주 원문과 관리번호 대조", () => {
   const stats = aggregate(saved);
@@ -10,17 +27,34 @@ test("네 주 원문과 관리번호 대조", () => {
     [53, 318, 0, 1],
   );
   assert.match(stats.examples[0].quote, /라라쥬 동물원/);
-  const checked = places.filter((p) =>
-    saved.some((q) => q.names.includes(p.name)),
-  );
-  assert.equal(checked.length, 128);
+  const checked = places.filter((p) => references(p, saved).length);
+  assert.equal(checked.length, 126);
+  assert.equal(checked.flatMap((p) => p.rooms).length, 484);
+  for (const p of checked) {
+    const ids = p.rooms.flatMap((r) => r.ids ?? [r.id]);
+    assert.deepEqual(
+      ids.sort(),
+      [...map.places.find((x) => x.name === p.name)!.ids].sort(),
+    );
+    assert.deepEqual(mergeRooms(p.rooms), p.rooms);
+    const list = alternatives(p);
+    assert.equal(
+      mergeRooms([...p.rooms, ...list]).length,
+      p.rooms.length + list.length,
+    );
+  }
   assert.deepEqual(
     ["men", "women", "none"].map(
       (k) => checked.filter((p) => classify(p.rooms) === k).length,
     ),
-    [46, 44, 38],
+    [53, 40, 33],
   );
-  assert.deepEqual(national, { total: 53780, yes: 9834, women: 5752 });
+  assert.deepEqual(national, {
+    total: 53780,
+    yes: 9834,
+    women: 5752,
+    received: "2026-12-31",
+  });
 });
 test("휴대전화, 누락, 모순된 기록", () => {
   for (const n of [
@@ -28,9 +62,17 @@ test("휴대전화, 누락, 모순된 기록", () => {
     "0111234567",
     "",
     "02-000-0000 / 010-0000-0000",
+    "064-7107-7755",
+    "070-123-4567",
+    "032-001-2345",
+    "1588-8888",
+    "02-1-234567",
   ])
     assert.equal(phone(n), "");
   assert.equal(phone("02-1234-5678"), "02-1234-5678");
+  assert.equal(phone("0647107755"), "064-710-7755");
+  assert.equal(phone("(031) 1234-5678"), "031-1234-5678");
+  assert.equal(phone("070-2222-3333"), "070-2222-3333");
   assert.equal(classify([]), "unknown");
   assert.equal(classify([{ kind: "women" }, { kind: "men" }]), "men");
 });
@@ -49,10 +91,66 @@ test("처음 나온 장소도 남기고 한 답에 같은 말은 한 번만 센�
     week_start: "2027-01-03",
     responses: [
       {
-        response_text: "남자 화장실 기저귀 교환대, 기저귀교환대",
+        response_text: "새 장소 남자 화장실 기저귀 교환대, 기저귀교환대",
         entities: [{ name: "새 장소" }],
       },
     ],
   });
   assert.deepEqual([x.names, x.men, x.tables], [["새 장소"], 1, 1]);
+});
+test("지명 끝의 남을 남자화장실로 세지 않는다", () => {
+  const result = summarize({
+    question: { slug: "a", text: "질문" },
+    week_start: "2026-12-27",
+    responses: [
+      "하남 화장실",
+      "경남화장실",
+      "전남 화장실",
+      "강남 화장실",
+      "남 화장실",
+      "남성용 화장실",
+      "공원남자화장실",
+    ].map((response_text) => ({ response_text })),
+  });
+  assert.equal(result.men, 3);
+  assert.deepEqual(
+    result.answers.map((a) => a.mentioned),
+    [false, false, false, false, true, true, true],
+  );
+});
+test("기준일과 관리번호를 보존하고 상태가 다른 등록은 분리한다", () => {
+  const hdc = lookup.get("HDC아이파크몰")!;
+  assert.equal(hdc.rooms.length, 2);
+  const station = primary(hdc.rooms, hdc.name);
+  assert.equal(station.name, "용산역");
+  assert.equal(station.date, "2024-05-24");
+  assert.equal(station.ids?.length, 2);
+  assert.deepEqual(Object.values(station.dates!).sort(), [
+    "2023-10-31",
+    "2024-05-24",
+  ]);
+  const other = {
+    ...station,
+    kind: "women" as const,
+    id: "x",
+    ids: undefined,
+    dates: undefined,
+  };
+  assert.equal(mergeRooms([station, other]).length, 2);
+  const first = { ...station, name: "HDC아이파크몰 입구", date: "2022-01-01" };
+  const second = { ...first, date: "2022-12-01" };
+  assert.equal(primary([station, first, second], hdc.name), second);
+});
+test("도로와 동을 추출하고 중구의 영종·용유·무의 쪽만 영종구에 포함한다", () => {
+  const out = room({
+    LCTN_ROAD_NM_ADDR: "서울특별시 광진구 능동로216 (을왕동)",
+  });
+  assert.deepEqual([out.road, out.dong], ["능동로", "을왕동"]);
+  for (const n of ["을왕리", "하나개해수욕장"]) {
+    const list = alternatives(lookup.get(n)!);
+    assert.ok(list.some((x) => x.address.includes("중구 하늘달빛로")));
+    assert.ok(list.some((x) => x.address.includes("용유서로")));
+    assert.ok(list.every((x) => !/월미|자유공원|율목/.test(x.address)));
+    assert.deepEqual(mergeRooms(list), list);
+  }
 });

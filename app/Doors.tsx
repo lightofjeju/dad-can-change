@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { labels, source, pathFor, type Kind, type Referral } from "@/lib/core";
+import { period, oldRecord, type Citation } from "@/lib/measurement";
 import { Scene } from "./Scene";
 
 export const reduce = () =>
@@ -17,13 +18,8 @@ export function Memo({ info }: { info: Referral }) {
       target="_blank"
       rel="noreferrer"
     >
-      {info.quote ? (
-        <>GenRank 질문 · {info.week} 측정 주</>
-      ) : (
-        <>
-          {info.text} · GenRank · {info.week} 측정 주
-        </>
-      )}
+      {!info.quote && <>{info.text} · </>}
+      <span className="sourceDate">GenRank · {info.week} 측정 주</span>
     </a>
   );
   return info.quote ? (
@@ -38,12 +34,59 @@ export function Memo({ info }: { info: Referral }) {
     link
   );
 }
-export function Count({ info }: { info: Referral }) {
+export function Proof({
+  rows,
+  overall = false,
+}: {
+  rows: Citation[];
+  overall?: boolean;
+}) {
+  const { weeks, count } = period(rows);
+  if (!weeks.length) return null;
+  return (
+    <details className="proof">
+      <summary>
+        <small>
+          측정 주{" "}
+          {weeks
+            .map((w, i) =>
+              i && weeks[i - 1].slice(0, 4) === w.slice(0, 4) ? w.slice(5) : w,
+            )
+            .join(", ")}
+          {overall && <> · 최신 주 질문 {count}개 기준 · 공중화장실 저장본</>}
+        </small>
+        <span>근거 질문 보기</span>
+      </summary>
+      {[...new Set(rows.map((q) => q.slug))].map((slug) => {
+        const group = rows
+          .filter((q) => q.slug === slug)
+          .sort((a, b) => b.week.localeCompare(a.week));
+        return (
+          <a key={slug} href={source(slug)} target="_blank" rel="noreferrer">
+            {group[0].text}
+            <small>GenRank · {group.map((q) => q.week).join(", ")}</small>
+          </a>
+        );
+      })}
+    </details>
+  );
+}
+export function Count({
+  info,
+  refs = [],
+  weeks,
+}: {
+  info: Referral;
+  refs?: Citation[];
+  weeks?: number;
+}) {
+  const n = weeks ?? period(refs).weeks.length;
   return info.total > 0 ? (
-    <p className="answerCount">
-      최근 4주 동안 이곳을 추천한 AI 답 {info.total}편 중 남자화장실이나
-      교환대를 말한 답은 {info.mentioned}편이에요.
-    </p>
+    <div className="answerCount">
+      {n > 0 && <>최근 {n}주 동안 </>}이곳을 추천한 AI 답 {info.total}편 중
+      남자화장실이나 교환대를 말한 답은 {info.mentioned}편이에요.
+      <Proof rows={refs} />
+    </div>
   ) : null;
 }
 export function Door({
@@ -52,12 +95,14 @@ export function Door({
   open,
   toggle,
   hall = false,
+  date = "",
 }: {
   kind: Kind;
   name: string;
   open: boolean;
   toggle: () => void;
   hall?: boolean;
+  date?: string;
 }) {
   const [drag, move] = useState(0);
   const start = useRef<number | null>(null),
@@ -73,8 +118,7 @@ export function Door({
       aria-expanded={open}
       aria-controls={hall ? undefined : "result"}
       aria-label={
-        (hall ? name + " · " : "") +
-        (open ? "문 닫기" : "남자화장실 문 밀어서 열기")
+        name + " · " + (open ? "문 닫기" : "남자화장실 문 밀어서 열기")
       }
       onPointerDown={(e) => {
         if ((!e.isPrimary && e.pointerType === "touch") || e.button > 0) return;
@@ -109,7 +153,13 @@ export function Door({
         skip.current = false;
       }}
     >
-      <Scene id={id} open={open} kind={kind} drag={drag} />
+      <Scene
+        year={oldRecord(date) ? date.slice(0, 4) : ""}
+        id={id}
+        open={open}
+        kind={kind}
+        drag={drag}
+      />
     </button>
   );
 }
@@ -119,37 +169,60 @@ export type HallItem = {
   kind: Kind;
   info: Referral;
   date: string;
+  refs?: Citation[];
+  weeks?: number;
+  room?: string;
 };
-function HallDoor({ item }: { item: HallItem }) {
-  const [open, set] = useState(false);
+function HallDoor({
+  item,
+  open,
+  toggle,
+}: {
+  item: HallItem;
+  open: boolean;
+  toggle: () => void;
+}) {
   const { name, kind, info, date } = item;
   return (
     <li>
-      <div className="above">
-        <Memo info={info} />
-      </div>
-      {open ? (
-        <a className="plate" href={pathFor(name)}>
-          {name}
-        </a>
-      ) : (
-        <button className="plate" onClick={() => set(true)}>
-          {name}
-        </button>
-      )}
+      <a
+        className="plate"
+        role={open ? undefined : "button"}
+        onKeyDown={(e) => {
+          if (!open && e.key === " ") {
+            e.preventDefault();
+            toggle();
+          }
+        }}
+        href={pathFor(name)}
+        onClick={(e) => {
+          if (!open) {
+            e.preventDefault();
+            toggle();
+          }
+        }}
+      >
+        {name}
+      </a>
       <Door
         name={name}
         kind={kind}
+        date={date}
         open={open}
-        toggle={() => set(!open)}
+        toggle={toggle}
         hall
       />
-      <div className="outcome" aria-live="polite">
+      <span role="status" className="srOnly">
+        {open ? name + ", " + labels[kind] : ""}
+      </span>
+      <div className="outcome">
         {open && (
           <>
             <strong>{labels[kind]}</strong>
-            <Count info={info} />
+            <div>{item.room}</div>
             <small>행정안전부 기준일 {date}</small>
+            <Memo info={info} />
+            <Count info={info} refs={item.refs} weeks={item.weeks} />
           </>
         )}
       </div>
@@ -163,6 +236,7 @@ export function Hall({
   items: HallItem[];
   region?: string;
 }) {
+  const [opened, setOpened] = useState<string[]>([]);
   const track = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (region)
@@ -195,6 +269,10 @@ export function Hall({
     <section className="hall" aria-label="남자화장실 복도">
       <div className="between">
         <p>
+          <strong>
+            연 문 {opened.length} / {items.length}
+          </strong>
+          <br />
           {items.length > 1 ? "옆으로 넘겨 보세요. " : ""}노란 단추를 밀고
           이름표를 누르면 장소가 열려요.
         </p>
@@ -219,7 +297,18 @@ export function Hall({
         }}
       >
         {items.map((item) => (
-          <HallDoor key={item.name} item={item} />
+          <HallDoor
+            key={item.name}
+            item={item}
+            open={opened.includes(item.name)}
+            toggle={() =>
+              setOpened((prev) =>
+                prev.includes(item.name)
+                  ? prev.filter((n) => n !== item.name)
+                  : [...prev, item.name],
+              )
+            }
+          />
         ))}
       </ul>
     </section>

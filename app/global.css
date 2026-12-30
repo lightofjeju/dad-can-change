@@ -329,7 +329,6 @@ article,
   background: var(--teal);
   color: white;
   border-color: var(--teal);
-  min-width: 272px;
 }
 .tools p {
   font-size: 1rem;
@@ -702,9 +701,7 @@ input {
     padding: 0 10px;
     min-width: 112px;
   }
-  .actions .save {
-    min-width: 232px;
-  }
+
   .span {
     margin-top: 15px;
   }
@@ -922,12 +919,16 @@ input {
   position: relative;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: min(300px, 90%);
-  grid-template-rows: auto auto auto auto;
-  gap: 0 6px;
+  grid-auto-columns: 22%;
+  grid-template-rows: auto auto auto;
+  gap: 0;
+  padding-inline: 0;
+  scroll-padding-inline: 0;
   background: #e3e1d4;
-  border-radius: 18px;
   align-items: stretch;
+  justify-content: safe center;
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
 }
 .hall li {
   grid-row: 1/-1;
@@ -945,10 +946,31 @@ input {
 .directory article p {
   margin: 0 0 4px;
 }
-.hall .above {
-  align-self: end;
-  margin-bottom: 10px;
+@media (max-width: 1100px) {
+  .hall ul {
+    grid-auto-columns: 28%;
+  }
 }
+@media (max-width: 850px) {
+  .hall ul {
+    grid-auto-columns: 38%;
+  }
+}
+@media (max-width: 720px) {
+  .hall ul {
+    grid-auto-columns: 66.6667%;
+  }
+}
+.hall .outcome {
+  min-width: 0;
+}
+.hall .scene:focus-visible {
+  outline-offset: -4px;
+}
+.hall .scene .prompt {
+  touch-action: pan-y;
+}
+
 .hall .scene {
   touch-action: pan-x pan-y;
   cursor: pointer;
@@ -957,12 +979,13 @@ input {
 }
 
 .hall .plate {
+  align-self: end;
   justify-self: center;
   margin: 0 5px 10px;
   padding: 3px 12px;
   font-size: 1rem;
 }
-.hall a.plate {
+.hall a.plate:not([role]) {
   background: var(--teal);
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -989,7 +1012,7 @@ input {
   color: var(--teal);
 }
 .hall .outcome small,
-.hall .above > .source {
+.hall .outcome > .source {
   color: var(--ink);
 }
 .hall .answerCount {
@@ -1010,7 +1033,7 @@ input {
     font-size: 0.83rem;
   }
   .arms {
-    margin: 0 0 4px;
+    margin: 16px 0 4px;
   }
   .hall .between {
     gap: 8px;
@@ -1027,5 +1050,134 @@ input {
   }
   .hit > a {
     gap: 12px;
+  }
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.sourceDate,
+.proof summary span {
+  white-space: nowrap;
+}
+.doorArea > .source,
+.outcome > .source {
+  display: block;
+  align-content: center;
+  padding-block: 6px;
+}
+.proof {
+  padding: 0;
+  margin-bottom: 12px;
+}
+.intro:has(.proof) .lead {
+  margin-bottom: 0;
+}
+.proof summary {
+  justify-content: start;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-size: 0.9rem;
+  color: var(--teal);
+}
+.proof summary::after {
+  content: none;
+}
+.proof summary span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.proof > a {
+  display: block;
+  padding-block: 7px;
+  border-top: 1px solid var(--line);
+  font-size: 1rem;
+}
+.hall .proof summary {
+  justify-content: center;
+}
+.hall .proof a {
+  font-size: 0.94rem;
+}
+.fact {
+  margin-top: 16px;
+}
+.fact .link {
+  margin-inline: 12px;
+}
+.primaryName {
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+  margin-bottom: 10px;
+}
+.recordNames {
+  margin: 12px 0;
+}
+.recordNames small {
+  display: inline;
+  font-weight: 500;
+}
+.recordNames ul {
+  padding-left: 1.2em;
+  margin: 4px 0;
+}
+.tools {
+  width: min(100%, 390px);
+  justify-self: var(--edge);
+  align-self: center;
+}
+.tools .actions:first-of-type {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.tools .actions > * {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  line-height: 1.35;
+}
+.tools .actions:first-of-type > a:first-child {
+  grid-column: 1/-1;
+  background: var(--ink);
+  color: white;
+  min-height: 64px;
+  font-size: 1.28rem;
+}
+.tools .calendarReady {
+  background: var(--yellow);
+  border-color: var(--ink);
+}
+.tools p.nearest {
+  text-align: left;
+  color: var(--teal);
+}
+.nearest a {
+  justify-content: start;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#alternatives small {
+  display: inline-block;
+}
+@media (max-width: 720px) {
+  .tools {
+    width: min(90%, 345px);
+    align-self: var(--edge);
+  }
+  .tools .actions > * {
+    font-size: 0.95rem;
+    gap: 5px;
+  }
+}
+@media (max-width: 370px) {
+  .tools .actions:first-of-type > :not(:first-child) svg {
+    display: none;
+  }
+  .actions > * {
+    min-width: 0;
   }
 }

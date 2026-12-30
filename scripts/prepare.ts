@@ -1,7 +1,14 @@
 import { aliases } from "../lib/names";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { room, summarize, type Raw, type Result, type Room } from "../lib/core";
+import {
+  mergeRooms,
+  room,
+  summarize,
+  type Raw,
+  type Result,
+  type Room,
+} from "../lib/core";
 import map from "../data/place-map.json";
 const dir = process.argv[2];
 if (!dir) throw Error("원본 폴더를 지정하세요");
@@ -36,17 +43,19 @@ const raw: Raw[] = load("toilets");
 const all = new Map(raw.map((t) => [t.MNG_NO, room(t)]));
 const places = map.places.map(({ ids, ...p }) => ({
   ...p,
-  rooms: ids.map((id) => {
-    const r = all.get(id);
-    if (!r) throw Error(id);
-    return r;
-  }),
+  rooms: mergeRooms(
+    ids.map((id) => {
+      const r = all.get(id);
+      if (!r) throw Error(id);
+      return r;
+    }),
+  ),
 }));
 const districts = [...new Set(places.map((p) => p.region))];
 const areas: Record<string, Room[]> = {};
 for (const area of districts) areas[area] = [];
 const reviewed = new Map(
-  places.flatMap((p) => p.rooms.map((r) => [r.id, p.region] as const)),
+  map.places.flatMap((p) => p.ids.map((id) => [id, p.region] as const)),
 );
 const districtsByCode = new Map<string, Set<string>>();
 for (const t of raw) {
@@ -57,23 +66,46 @@ for (const t of raw) {
   districtsByCode.set(t.OPN_ATMY_GRP_CD, set);
 }
 const codeById = new Map(raw.map((t) => [t.MNG_NO, t.OPN_ATMY_GRP_CD]));
+// 옛 중구의 관리기관 코드만으로는 섬과 내륙을 나눌 수 없다.
+function incheon(r: Room) {
+  if (!/^인천(?:광역시)? 중구 /.test(r.address)) return;
+  const island =
+    /^(?:용유서로|을왕로|하나개로|대무의로|큰무리로|선녀바위로|마시란로|영종대로|영종해안남로|하늘달빛로|미단중앙로|잠진도길|신도시북로|운남로|쪽빛하늘로|영종진로|공항로|영종해안북로|용유로|운서로|하늘중앙로)/.test(
+      r.road,
+    ) || /^(?:을왕|무의|덕교|남북|운서|운남|운북|중산)동$/.test(r.dong);
+  return island ? "인천광역시 영종구" : "인천광역시 제물포구";
+}
 for (const r of all.values()) {
   if (r.kind !== "men") continue;
   const candidates = districtsByCode.get(codeById.get(r.id)!);
   const area =
     reviewed.get(r.id) ||
+    incheon(r) ||
     districts.find((d) => r.address.startsWith(d + " ")) ||
-    (candidates?.size === 1 && [...candidates][0].split(" ").length === 2
+    (candidates?.size === 1 &&
+    [...candidates][0].split(" ").length === 2 &&
+    !candidates.has("인천광역시 영종구")
       ? [...candidates][0]
       : undefined);
   if (area && !reviewed.has(r.id)) areas[area].push(r);
 }
+for (const area of districts) areas[area] = mergeRooms(areas[area]);
 const installed = raw.filter((t) => t.DIAP_EXCHCON_EN === "Y");
 save("places", places);
 save("questions", saved);
 save("areas", areas);
 save("national", {
+  received: "2026-12-31",
   total: raw.length,
   yes: installed.length,
   women: installed.filter((t) => t.DIAP_EXCHCON_PLC === "여자화장실").length,
 });
+const quotes = map.places.flatMap(({ name, aliases }) => {
+  const lines = saved.flatMap((q) =>
+    q.answers.flatMap((a) =>
+      [name, ...aliases].map((n) => a.lines[n]).filter(Boolean),
+    ),
+  );
+  return [...new Set(lines)].map((line) => name + " | " + line);
+});
+writeFileSync("docs/quotes.txt", quotes.join("\n") + "\n");

@@ -1,6 +1,9 @@
 export type Kind = "men" | "women" | "none" | "unknown";
 export type Room = {
   id: string;
+  ids?: string[];
+  dates?: Partial<Record<string, string>>;
+  placeName?: string;
   name: string;
   address: string;
   date: string;
@@ -32,30 +35,30 @@ export type Result = {
 };
 export type Question = ReturnType<typeof summarize>;
 export const labels = {
-  men: "남자화장실에 교환대가 있어요",
-  women: "여자화장실에만 기록돼 있어요",
-  none: "교환대 설치 기록이 없어요",
-  unknown: "아직 확인하지 못한 곳",
+  men: "남자화장실에 기록이 있어요",
+  women: "여자화장실에만 기록이 있어요",
+  none: "교환대 기록이 없어요",
+  unknown: "교환대가 있다는 기록은 있지만 어느 화장실인지 적혀 있지 않아요",
 };
-export const wall = {
-  women: "여자화장실에만 있어요",
-  none: "기록이 없어요",
-  unknown: "아직 확인하지 못했어요",
-  men: "남자화장실에 있어요",
-};
+export const wall = labels;
 export const compact = {
   men: "남자화장실",
   women: "여자화장실만",
-  none: "설치 기록 없음",
-  unknown: "확인 중",
+  none: "기록 없음",
+  unknown: "위치 미기재",
 };
 export function phone(t: string) {
-  const n = t?.trim().replace(/[() .-]/g, "") || "";
-  const m = n.match(
-    /^(02|03[1-3]|04[1-4]|05[1-5]|06[1-4]|070)(\d{3,4})(\d{4})$/,
-  );
-  if (m && !/^0+$/.test(m[2])) return m.slice(1).join("-");
-  return n.match(/^1[568]\d{6}$/) ? n.slice(0, 4) + "-" + n.slice(4) : "";
+  if (t?.includes("(") !== t?.includes(")")) return "";
+  const m = t
+    ?.trim()
+    .match(
+      /^\(?(02|03[1-3]|04[1-4]|05[1-5]|06[1-4]|070)\)?[ .-]?([1-9]\d{2,3})[ .-]?(\d{4})$/,
+    );
+  if (!m) return "";
+  const [, area, prefix] = m;
+  if (area === "070" && prefix.length !== 4) return "";
+  if (prefix.length === 4 && !["02", "031", "070"].includes(area)) return "";
+  return m.slice(1).join("-");
 }
 export function room(t: Raw): Room {
   const yes = t.DIAP_EXCHCON_EN === "Y";
@@ -65,7 +68,7 @@ export function room(t: Raw): Room {
     .replace(/\s+/g, " ");
   return {
     id: t.MNG_NO,
-    name: t.RSTRM_NM,
+    name: t.RSTRM_NM?.trim(),
     address,
     date: t.DAT_CRTR_YMD,
     kind: location.includes("남자화장실")
@@ -78,12 +81,43 @@ export function room(t: Raw): Room {
     phone: t.MNG_INST_NM ? phone(t.TELNO) : "",
     agency: t.MNG_INST_NM || "",
     location,
-    road: address.match(/(?:^|\s)(\S+(?:대로|로|길))(?=\s|$)/)?.[1] || "",
-    dong:
-      (t.LCTN_LOTNO_ADDR || address).match(
-        /(?:^|\s)(\S+(?:동|리|읍|면))(?=\s|$)/,
+    road:
+      address.match(
+        /(?:^|\s)([가-힣A-Za-z0-9·.]+(?:로|길))(?=[\d\s,(]|$)/,
       )?.[1] || "",
+    dong:
+      [t.LCTN_LOTNO_ADDR, address]
+        .join(" ")
+        .match(
+          /(?:^|[\s(,])([가-힣][가-힣0-9.·]*(?:동|리|읍|면)(?:\d+가)?)(?=[\s),\d]|$)/,
+        )?.[1] || "",
   };
+}
+// 화면용 한 건과 다시 조회할 원본 등록들을 함께 보관한다.
+export function mergeRooms(rooms: Room[]): Room[] {
+  const groups = new Map<string, Room>();
+  for (const r of rooms) {
+    const key = JSON.stringify([
+      compactName(r.name),
+      compactName(r.address),
+      r.kind,
+    ]);
+    const prev = groups.get(key);
+    if (!prev) {
+      groups.set(key, r);
+      continue;
+    }
+    const dates = {
+      ...(prev.dates ?? { [prev.id]: prev.date }),
+      ...(r.dates ?? { [r.id]: r.date }),
+    };
+    groups.set(key, {
+      ...(r.date > prev.date ? r : prev),
+      ids: Object.keys(dates),
+      dates,
+    });
+  }
+  return [...groups.values()];
 }
 export function classify(rooms: { kind: Kind }[]): Kind {
   return (
@@ -122,7 +156,7 @@ const models: Record<string, string> = {
   "serpapi/naver-ai-mode": "네이버 AI 모드",
   "serpapi/naver-ai-overview": "네이버 AI 브리핑",
 };
-// 추천 여부는 entities로 확정한 뒤, 인용할 때만 본문의 띄어쓰기 차이를 허용한다.
+// 마크다운 표시는 걷어내고 문장에 나온 말은 그대로 보존한다.
 function plain(line: string) {
   return line
     .replace(/\[([^\]]*)\]\(https?:\/\/[^)]*\)/g, "$1")
@@ -136,45 +170,108 @@ function plain(line: string) {
     .replace(/_([^_\n]+)_/g, "$1")
     .trim();
 }
+function compactName(v: string) {
+  return v.replace(/\s/g, "").toLowerCase();
+}
+
+// 별칭으로 새 장소를 추가하지 않는다. 이미 연결된 이름이 본문에도 나오는지
+// 확인할 때만 지역명 생략과 저장본에서 대조한 표기를 인정한다.
+const forms: Record<string, string[]> = {
+  "강릉 옥계해변": ["옥계해변"],
+  "춘천 소양강스카이워크": ["소양강스카이워크"],
+  "단양 만천하스카이워크": ["만천하스카이워크"],
+  "태안 신두리해수욕장": ["신두리해수욕장"],
+  HDC아이파크몰: ["아이파크몰 용산점"],
+  경기도어린이박물관: ["경기어린이박물관"],
+  경포해변: ["경포해수욕장"],
+  상주은모래비치: ["상주해수욕장"],
+  송정해수욕장: ["송정해변"],
+  금능해수욕장: ["금능해변"],
+};
+function variants(names: string[]) {
+  return names
+    .flatMap((n) => (Object.hasOwn(forms, n) ? [n, ...forms[n]] : [n]))
+    .map(compactName);
+}
+function inBody(body: string, names: string[]) {
+  if (variants(names).some((k) => k && body.includes(k))) return true;
+  // 답에서 여러 지점의 도시명을 한꺼번에 적은 경우
+  return (
+    names.includes("아르떼뮤지엄 부산") &&
+    /아르떼뮤지엄(?:[가-힣]{2,4}\/)+부산/.test(body)
+  );
+}
+
 export function sentence(text: string, names: string[]) {
-  const compact = (v: string) => v.replace(/\s/g, "");
-  const keys = names.map(compact);
-  const matches = (v: string) => keys.some((k) => compact(v).includes(k));
-  let heading = false;
+  const keys = variants(names).sort((a, b) => b.length - a.length);
   for (const line of text.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const clean = plain(line);
-    const underHeading: boolean = heading && !/^\s*#/.test(line);
-    heading =
-      keys.includes(compact(clean)) && (/^\s*#/.test(line) || underHeading);
-    if (!clean || heading || (!matches(clean) && !underHeading)) continue;
-    const cells = clean
-      .split("|")
-      .map((c) => c.trim())
-      .filter(Boolean);
-    const row = cells.length > 1 && keys.includes(compact(cells[0]));
-    for (const cell of cells) {
-      for (const part of cell.split(/(?<=[.!?。])\s+/)) {
-        const t = part.trim();
-        if (!matches(t) && !row && !underHeading) continue;
-        if (
-          /순위|언급률|GenRank|높은 점수|\d+위\b/i.test(t) ||
-          Array.from(t).length > 90 ||
-          /https?:|[<>【】\[\]]|[：:]$/.test(t)
+    if (
+      !line.trim() ||
+      /^\s*(?:#|\[\d+\])/.test(line) ||
+      /…|\.{2}/.test(plain(line))
+    )
+      continue;
+    for (const part of plain(line).split(/\||(?<=[.!?。])\s+/)) {
+      const t = part.trim();
+      if (
+        !t ||
+        Array.from(t).length > 90 ||
+        /https?:|[<>【】\[\]\\]|순위|언급률|GenRank|높은 점수|\d+위|핵심\s*포인트|자세한|이용\s*안내/i.test(
+          t,
+        ) ||
+        /요금|가격|입장료|관람료|주차비|무료|유료|할인|원권|\d\s*(?:만\s*)?원/.test(
+          t,
+        ) ||
+        /운영\s*(?:시|안내)|영업|개관|폐관|개장|마감|휴무|휴관|예약|오전|오후|\d+\s*시|\d+:\d+|\d+\s*[년일]|행사|축제|지난|열렸|종료|마쳤/.test(
+          t,
+        ) ||
+        /불가|없|않|아니|아닌|아닙|별로|비추천|(?:^|\s)안(?:\s|합|해|하)|못\s*(?:하|해)|어렵|힘들|금지|주의|다면|혼잡|차량이/.test(
+          t,
         )
-          continue;
-        if (
-          !/[.!?。]["'”’)]?$|(?:니다|세요|해요|예요|어요|아요|지요|죠)$/.test(t)
+      )
+        continue;
+      if (
+        !/(?:니다|세요|해요|예요|에요|어요|아요|지요|죠|돼요|여요|좋다|있다)[.!?。]?$/.test(
+          t,
         )
-          continue;
-        if (
-          !/[가-힣]{2,}/.test(
-            keys.reduce((v, n) => v.replace(n, ""), compact(t)),
-          )
+      )
+        continue;
+      // 표의 다른 열, 앞 문장의 주어, 앞선 제목으로 보충하지 않는다.
+      const subject = compactName(
+        t.replace(
+          /^(?:서울|부산|인천|경주|제주|강릉|남해|전남|대전|경기|충남|경남|강원|전북|경북|충북)\s+/,
+          "",
+        ),
+      );
+      const key =
+        keys.find((n) => subject.startsWith(n)) ??
+        keys.find((n) => compactName(t).startsWith(n));
+      if (!key) continue;
+      const rest = (subject.startsWith(key) ? subject : compactName(t)).slice(
+        key.length,
+      );
+      if (
+        !/^(?:\([가-힣]{2,8}\))?(?:에서는?|에는|은|는|이(?!나|랑|라는)|가|[：:—–-])/.test(
+          rest,
         )
-          continue;
-        return t;
-      }
+      )
+        continue;
+      if (
+        /[·,\/+](?:[가-힣]{2,10}[·,\/+]){1,}|대표적입니다|등입니다/.test(rest)
+      )
+        continue;
+      // 장소명이 소제목으로 붙어도 뒤에 다른 시설이 주어로 오거나
+      // 이름만 열거한 문장이라면 장소 자체에 대한 설명으로 쓰지 않는다.
+      if (
+        /[：:—–-].{1,15}(?:호텔|리조트|박물관|쇼핑몰|백화점|수족관)(?:은|는|이|가)/.test(
+          rest,
+        ) ||
+        /[：:—–-](?:대표\S{1,6}[은는])?[가-힣]{2,9}[·,\/+와과][가-힣]{2,9}(?:입니다|예요|이에요)[.!?。]?$/.test(
+          rest,
+        )
+      )
+        continue;
+      return t;
     }
   }
   return "";
@@ -189,7 +286,9 @@ export function summarize(x: Result, catalog?: Map<string, string[]>) {
   for (const r of x.responses) {
     if ((r.status && r.status !== "ok") || !r.response_text?.trim()) continue;
     total++;
-    const hasMen = /남(?:자|성|성용)?\s*화장실/.test(r.response_text);
+    const hasMen = /(?:남(?:자|성용?)|(?<![가-힣])남)\s*화장실/.test(
+      r.response_text,
+    );
     if (hasMen) men++;
     const match = r.response_text.match(
       /[^\n]{0,70}기저귀\s*(?:교환|교체|갈이)\s*대[^\n]{0,70}/,
@@ -198,8 +297,23 @@ export function summarize(x: Result, catalog?: Map<string, string[]>) {
       tables++;
       quotes.push(match[0].replace(/\*\*/g, "").replace(/^- /, ""));
     }
+    // 지도 카드나 출처 목록에만 등장하는 이름을 근거로 삼지 않는다.
+    const body = r.response_text
+      .split(/\r?\n/)
+      .filter(
+        (line) =>
+          !/^\s*(?:\[\^?\d+\]|(?:[-*+]\s*)?\[[^\]]+\]\(https?:\/\/\S+\)\s*$)/.test(
+            line,
+          ),
+      )
+      .map((line) => compactName(plain(line).replace(/https?:\/\/\S+/g, "")))
+      .join("\n");
     const listed = [
-      ...new Set((r.entities || []).map((e) => e?.name).filter(Boolean)),
+      ...new Set(
+        (r.entities?.length ? r.entities : (x.entities ?? []))
+          .map((e) => e?.name)
+          .filter((n) => n && inBody(body, catalog?.get(n) ?? [n])),
+      ),
     ];
     for (const name of listed) names.add(name);
     const id = r.model_id?.trim() || "";
@@ -216,8 +330,6 @@ export function summarize(x: Result, catalog?: Map<string, string[]>) {
       ),
     });
   }
-  if (!names.size)
-    for (const e of x.entities || []) if (e?.name) names.add(e.name);
   return {
     slug: x.question.slug,
     text: x.question.text,
@@ -247,6 +359,17 @@ export const mapUrl = (name: string) =>
   "https://map.naver.com/p/search/" + encodeURIComponent(name);
 export const pathFor = (name: string) => "/p/" + encodeURIComponent(name);
 export const regionPath = (name: string) => "/r/" + encodeURIComponent(name);
-export function primary(rooms: Room[]) {
-  return rooms.find((r) => r.kind === classify(rooms))!;
+export function primary(rooms: Room[], name = "") {
+  const kind = classify(rooms);
+  const place = compactName(name);
+  const score = (r: Room) => {
+    const label = compactName(r.name);
+    if (!place) return 0;
+    if (label === place) return 3;
+    if (label.includes(place)) return 2;
+    return label.includes(compactName(name.split(" ").at(-1)!)) ? 1 : 0;
+  };
+  return rooms
+    .filter((r) => r.kind === kind)
+    .sort((a, b) => score(b) - score(a) || b.date.localeCompare(a.date))[0]!;
 }

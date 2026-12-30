@@ -1,13 +1,30 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
-import { classify, labels, wall, type Place } from "@/lib/core";
+import { tally, period } from "@/lib/measurement";
+import {
+  aggregate,
+  primary,
+  labels,
+  wall,
+  type Place,
+  type Question,
+} from "@/lib/core";
 
-export async function shareImage(title: string, place?: Place) {
+async function imageOptions() {
   const data = await readFile(
     process.cwd() +
       "/node_modules/pretendard/dist/web/static/woff/Pretendard-Bold.woff",
   );
-  const kind = place ? classify(place.rooms) : "unknown";
+  return {
+    width: 1200,
+    height: 630,
+    headers: { "Cache-Control": "private, no-store" },
+    fonts: [{ name: "Pretendard", data, weight: 700 as const }],
+  };
+}
+export async function shareImage(title: string, place: Place) {
+  const room = primary(place.rooms, place.name);
+  const kind = room.kind;
   const men = kind === "men";
   return new ImageResponse(
     <div
@@ -35,7 +52,12 @@ export async function shareImage(title: string, place?: Place) {
           style={{
             display: "flex",
             flexWrap: "wrap",
-            fontSize: title.length > 15 ? 54 : title.length > 8 ? 60 : 76,
+            fontSize: Math.min(
+              70,
+              Math.floor(
+                555 / Math.max(...title.split(" ").map((w) => w.length)),
+              ),
+            ),
             letterSpacing: -2,
             margin: "34px 0",
             lineHeight: 1.22,
@@ -48,22 +70,28 @@ export async function shareImage(title: string, place?: Place) {
           ))}
         </div>
         <div style={{ fontSize: 28, color: "#496275", whiteSpace: "nowrap" }}>
-          {place
-            ? (place.name === title ? place.region : place.name) +
-              " · 행정안전부 기록"
-            : "공중화장실 기록 대조 전"}
+          {place.region + " · " + room.date.slice(0, 4) + "년 기록"}
         </div>
         <div
           style={{
             display: "flex",
-            fontSize: 36,
+            fontSize: kind === "unknown" ? 28 : 36,
             marginTop: 15,
-            whiteSpace: "nowrap",
             borderBottom: "10px solid #ffcf54",
             alignSelf: "flex-start",
           }}
         >
           {labels[kind]}
+        </div>
+        <div
+          style={{
+            display: "flex",
+            fontSize: room.name.length > 24 ? 23 : 29,
+            marginTop: 22,
+            color: "#496275",
+          }}
+        >
+          {room.name}
         </div>
       </div>
       <div
@@ -185,21 +213,146 @@ export async function shareImage(title: string, place?: Place) {
           }}
         >
           <span style={{ fontSize: 22, color: "#00665f" }}>기저귀 교환대</span>
-          <span style={{ whiteSpace: "nowrap" }}>
-            {kind === "women"
-              ? "여자화장실에만"
-              : men
-                ? "남자화장실에"
-                : wall[kind]}
-          </span>
-          {(men || kind === "women") && <span>있어요</span>}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              fontSize: kind === "unknown" ? 19 : 25,
+            }}
+          >
+            {wall[kind].split(/ (?=기록이|있지만|어느|적혀)/).map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </div>
         </div>
       </div>
     </div>,
-    {
-      width: 1200,
-      height: 630,
-      fonts: [{ name: "Pretendard", data, weight: 700 }],
-    },
+    await imageOptions(),
+  );
+}
+
+export async function groupImage(
+  title: string,
+  items: Place[],
+  rows: Question[],
+  fact = false,
+) {
+  const stats = tally(items);
+  const { total, men } = aggregate(rows);
+  const { weeks, latest, count } = period(rows);
+  return new ImageResponse(
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        width: 1200,
+        height: 630,
+        background: "#fffcf5",
+        color: "#142f47",
+        fontFamily: "Pretendard",
+        fontWeight: 700,
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "32px 0",
+      }}
+    >
+      <div style={{ fontSize: 28, color: "#00665f" }}>
+        아빠가 갈 곳 · 공중화장실 저장본
+      </div>
+      <div
+        style={{
+          display: "flex",
+          fontSize: Math.min(58, Math.floor(1080 / (title.length + 7))),
+        }}
+      >
+        {title + " " + items.length + "곳"}
+      </div>
+      <div
+        style={{
+          display: "flex",
+          width: "100%",
+          background: "#eae8da",
+          borderBottom: "16px solid #cccabc",
+          justifyContent: "space-around",
+          padding: "18px 0 0",
+        }}
+      >
+        {(["men", "women", "none"] as const).map((kind) => (
+          <div
+            key={kind}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              width: 390,
+            }}
+          >
+            <div style={{ fontSize: 29 }}>{labels[kind]}</div>
+            <div
+              style={{ fontSize: 49, color: "#00665f", margin: "5px 0 10px" }}
+            >
+              {stats[kind] + "곳"}
+            </div>
+            <svg width="176" height="180" viewBox="0 0 176 180">
+              <path
+                d="M6 180V6H170V180"
+                fill="#e4efe8"
+                stroke="#15534f"
+                strokeWidth="10"
+              />
+              <path
+                d="M11 11L70 30V160L11 180Z"
+                fill="#268c83"
+                stroke="#123b38"
+                strokeWidth="3"
+              />
+              <path d="M14 14L68 32V52L14 77Z" fill="#4caaa0" />
+              <path
+                d="M44 96H62"
+                stroke="#ffcf54"
+                strokeWidth="7"
+                strokeLinecap="round"
+              />
+              <rect
+                x="85"
+                y="50"
+                width="66"
+                height="55"
+                rx="6"
+                fill="#fffcf5"
+                stroke="#496275"
+                strokeWidth="3"
+                strokeDasharray={kind === "men" ? "none" : "6 4"}
+              />
+              {kind === "men" ? (
+                <g fill="#00665f">
+                  <circle cx="103" cy="74" r="7" />
+                  <path d="M91 85h54v6H91zm20-5 7-11h9l5-11 6 3-5 19Z" />
+                </g>
+              ) : (
+                <path d="M106 78h24" stroke="#496275" strokeWidth="6" />
+              )}
+              <path
+                d="M85 105H151L159 126H77Z"
+                fill={kind === "men" ? "#efe5ca" : "none"}
+                stroke="#496275"
+                strokeWidth="3"
+                strokeDasharray={kind === "men" ? "none" : "6 4"}
+              />
+            </svg>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: 37, borderBottom: "7px solid #ffcf54" }}>
+        {fact
+          ? `답 ${total}편 중 남자화장실을 말한 답 ${men}편`
+          : `남자화장실에 교환대 기록이 있는 장소 ${stats.men}곳`}
+      </div>
+      <div
+        style={{ fontSize: 24, color: "#496275" }}
+      >{`GenRank · ${weeks.join(", ")} 측정 주 · ${latest} 주 질문 ${count}개 기준`}</div>
+    </div>,
+    await imageOptions(),
   );
 }

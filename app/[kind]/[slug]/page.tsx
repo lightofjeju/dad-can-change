@@ -9,7 +9,7 @@ export async function generateMetadata({ params }: Params) {
 export default async function Page({ params }: Params) {
   const { kind, slug } = await params;
   if (kind === "home") notFound();
-  info(kind, slug);
+  await info(kind, slug);
   const name = decodeURIComponent(slug);
   return kind === "p" ? (
     <Destination place={lookup.get(name)!} />

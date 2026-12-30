@@ -1,10 +1,10 @@
-import { notFound } from "next/navigation";
-import { places, regions, saved } from "./catalog";
+import { notFound, permanentRedirect } from "next/navigation";
+import { lookup, places, regions, saved } from "./catalog";
 import { classify, labels, pathFor, regionPath } from "./core";
-import { origin } from "./server";
+import { origin, inspect } from "./server";
 import type { Metadata } from "next";
 export type Params = { params: Promise<{ kind: string; slug: string }> };
-export function info(kind: string, id: string) {
+export async function info(kind: string, id: string) {
   let slug: string;
   try {
     slug = decodeURIComponent(id);
@@ -19,19 +19,23 @@ export function info(kind: string, id: string) {
       path: "/",
     };
   if (kind === "p") {
-    const p = places.find((p) => p.name === slug);
-    if (p)
+    const p = lookup.get(slug);
+    if (p && p.name !== slug) permanentRedirect(pathFor(p.name));
+    if (p) {
+      const { rooms } = await inspect(p.rooms);
       return {
         title: p.name,
+        place: { ...p, rooms },
         description:
           p.region +
           " · " +
-          labels[classify(p.rooms)] +
+          labels[classify(rooms)] +
           " · 화장실 " +
-          p.rooms.length +
+          rooms.length +
           "곳의 주소와 교환대 위치를 확인하세요.",
         path: pathFor(p.name),
       };
+    }
   }
   if (kind === "q") {
     const q = saved.find((q) => q.slug === slug);
@@ -56,8 +60,8 @@ export function info(kind: string, id: string) {
     };
   notFound();
 }
-export function metadata(kind: string, id: string): Metadata {
-  const data = info(kind, id);
+export async function metadata(kind: string, id: string): Promise<Metadata> {
+  const data = await info(kind, id);
   const title =
     data.title +
     (kind === "home" ? " · 남자화장실 기저귀 교환대 찾기" : " | 아빠가 갈 곳");

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Icon, Logo } from "./icons";
+import { nextSaturday } from "@/lib/calendar";
 import {
   compact,
   mapUrl,
@@ -25,6 +26,8 @@ export type Entry = {
   week: string;
 };
 type Panel = "search" | "saved" | "questions" | "regions";
+type Trip = { name: string; kind: Kind; date: string };
+type RecordStatus = { kind: Kind; saved: boolean };
 type Settings = {
   region: string;
   ready: boolean;
@@ -32,7 +35,7 @@ type Settings = {
   setArm: (a: string) => void;
   show: (p: Panel) => void;
   list: string[];
-  save: (s: string) => void;
+  save: (s: string, kind: Kind) => void;
 };
 export const Context = createContext<Settings>(null!);
 function write(key: string, value: string) {
@@ -49,6 +52,60 @@ const tabs = {
   questions: "질문",
   saved: "이번 주말",
 };
+function restore(data: unknown[], entries: Entry[]) {
+  const trips = new Map<string, Trip>();
+  const retained: unknown[] = [];
+  const saturday = nextSaturday();
+  for (const item of data) {
+    const raw = typeof item === "string" ? { name: item } : item;
+    if (
+      !raw ||
+      typeof raw !== "object" ||
+      !("name" in raw) ||
+      typeof raw.name !== "string"
+    ) {
+      retained.push(item);
+      continue;
+    }
+    const name = raw.name;
+    const entry = entries.find(
+      (e) => e.name === name || e.aliases.includes(name),
+    );
+    // 이번 대조에서 제외된 장소는 조회하지 않되 기기에 남아 있는 값을 보존한다.
+    if (!entry) {
+      retained.push(item);
+      continue;
+    }
+    // 이름만 저장하던 버전에서는 처음 불러온 주말과 저장본이 비교 기준이다.
+    const date =
+      "date" in raw &&
+      typeof raw.date === "string" &&
+      /^\d{4}-\d\d-\d\d$/.test(raw.date)
+        ? raw.date
+        : saturday;
+    const kind =
+      "kind" in raw &&
+      typeof raw.kind === "string" &&
+      Object.hasOwn(compact, raw.kind)
+        ? (raw.kind as Kind)
+        : entry.kind;
+    trips.set(date + entry.name, { name: entry.name, kind, date });
+  }
+  return { trips: [...trips.values()], retained };
+}
+
+async function readRecord(entry: Entry): Promise<RecordStatus> {
+  try {
+    const res = await fetch("/api/weekend/" + encodeURIComponent(entry.name));
+    if (res.ok) {
+      const current = await res.json();
+      if (Object.hasOwn(compact, current.kind)) return current;
+    }
+  } catch {
+    // 오프라인에서도 목록을 열 수 있다.
+  }
+  return { kind: entry.kind, saved: true };
+}
 export function Shell({
   entries,
   unchecked = [],
@@ -65,18 +122,32 @@ export function Shell({
   const [region, remember] = useState(""),
     [ready, loaded] = useState(false);
   const [arm, set] = useState("left"),
-    [list, change] = useState<string[]>([]),
+    [trips, change] = useState<Trip[]>([]),
+    [records, setRecords] = useState<Record<string, RecordStatus>>({}),
     [panel, pick] = useState<Panel>("search"),
     [query, filter] = useState(""),
     [temporary, warn] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const request = useRef(0);
+  const retained = useRef<unknown[]>([]);
+  const saturday = nextSaturday();
+  const list = trips.filter((t) => t.date === saturday).map((t) => t.name);
   useEffect(() => {
     try {
       remember(localStorage.getItem("region") || "");
       if (localStorage.getItem("arm") === "right") set("right");
       const data = JSON.parse(localStorage.getItem("weekend") || "[]");
-      if (Array.isArray(data))
-        change(data.filter((n) => entries.some((e) => e.name === n)));
+      if (Array.isArray(data)) {
+        const restored = restore(data, entries);
+        change(restored.trips);
+        retained.current = restored.retained;
+        const migrated = JSON.stringify([
+          ...restored.trips,
+          ...restored.retained,
+        ]);
+        if (JSON.stringify(data) !== migrated && !write("weekend", migrated))
+          warn(true);
+      }
     } catch {
       warn(true);
     }
@@ -85,6 +156,18 @@ export function Shell({
   function show(p: Panel) {
     pick(p);
     filter("");
+    if (p === "saved") {
+      const id = ++request.current;
+      setRecords({});
+      for (const e of entries.filter((e) =>
+        trips.some((t) => t.name === e.name),
+      )) {
+        void readRecord(e).then((record) => {
+          if (request.current === id)
+            setRecords((prev) => ({ ...prev, [e.name]: record }));
+        });
+      }
+    }
     dialog.current?.showModal();
     dialog.current?.scrollTo(0, 0);
   }
@@ -92,10 +175,19 @@ export function Shell({
     set(a);
     if (!write("arm", a)) warn(true);
   }
-  function save(n: string) {
-    const next = list.includes(n) ? list.filter((s) => s !== n) : [...list, n];
+  function updateTrips(next: Trip[]) {
     change(next);
-    if (!write("weekend", JSON.stringify(next))) warn(true);
+    if (!write("weekend", JSON.stringify([...next, ...retained.current])))
+      warn(true);
+  }
+  function save(name: string, kind: Kind) {
+    const date = nextSaturday();
+    const existing = trips.find((t) => t.name === name && t.date === date);
+    updateTrips(
+      existing
+        ? trips.filter((t) => t !== existing)
+        : [...trips, { name, kind, date }],
+    );
   }
   const match = (s: string) =>
     s
@@ -103,9 +195,7 @@ export function Shell({
       .replaceAll(" ", "")
       .includes(query.trim().toLowerCase().replaceAll(" ", ""));
   const hits = entries.filter((e) =>
-    panel === "saved"
-      ? list.includes(e.name)
-      : [e.name, e.region, ...e.aliases].some(match),
+    [e.name, e.region, ...e.aliases].some(match),
   );
   const preferred = (a: string, b: string) =>
     Number(b === region) - Number(a === region);
@@ -114,6 +204,65 @@ export function Shell({
     panel === "search" && query.trim()
       ? unchecked.filter((e) => match(e.name))
       : [];
+  function hit(e: Entry, trip?: Trip) {
+    const record = trip && records[e.name];
+    const kind = record?.kind ?? trip?.kind ?? e.kind;
+    return (
+      <div className="hit" key={(trip?.date ?? "") + e.name}>
+        <a href={pathFor(e.name)}>
+          <MiniDoor kind={kind} />
+          <span>
+            <strong>{e.name}</strong>
+            <small>
+              {e.region} · {compact[kind]}
+            </small>
+            {trip && (
+              <>
+                <small>{trip.date} 토요일</small>
+                {record && record.kind !== trip.kind && (
+                  <small>
+                    <b>담은 뒤 기록이 바뀐 곳</b> · 담을 때는{" "}
+                    {compact[trip.kind]}
+                  </small>
+                )}
+                <small>
+                  {!record
+                    ? "기록을 확인하고 있어요."
+                    : record.saved
+                      ? "저장본 기준이에요."
+                      : "오늘 다시 조회했어요."}
+                </small>
+              </>
+            )}
+          </span>
+        </a>
+        <div>
+          <Source {...e} />
+          {trip && (
+            <button
+              aria-label={
+                e.name +
+                (trip.date === saturday ? "" : " " + trip.date) +
+                " 빼기"
+              }
+              onClick={() => updateTrips(trips.filter((t) => t !== trip))}
+            >
+              빼기
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+  function savedRows(past: boolean) {
+    return trips
+      .filter((t) => (t.date !== saturday) === past)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map((t) => {
+        const entry = entries.find((e) => e.name === t.name);
+        return entry ? hit(entry, t) : null;
+      });
+  }
   return (
     <Context.Provider value={{ region, ready, arm, setArm, list, save, show }}>
       <div data-arm={arm}>
@@ -215,35 +364,25 @@ export function Shell({
                     <Source {...q} />
                   </div>
                 ))
+            ) : panel === "saved" ? (
+              <>
+                <p>
+                  {list.length
+                    ? "이 기기에 담아 둔 장소예요."
+                    : "아직 담은 장소가 없어요. 문을 열고 ‘이번 주말에 담기’를 눌러 보세요."}
+                </p>
+                {savedRows(false)}
+                {trips.length > list.length && (
+                  <>
+                    <h3>지난 주말</h3>
+                    {savedRows(true)}
+                  </>
+                )}
+              </>
             ) : (
               <>
-                {panel === "saved" && (
-                  <p>
-                    {list.length
-                      ? "이 기기에 담아 둔 장소예요."
-                      : "아직 담은 장소가 없어요. 문을 열고 ‘이번 주말에 담기’를 눌러 보세요."}
-                  </p>
-                )}
-                {hits.map((e) => (
-                  <div className="hit" key={e.name}>
-                    <a href={pathFor(e.name)}>
-                      <MiniDoor kind={e.kind} />
-                      <span>
-                        <strong>{e.name}</strong>
-                        <small>
-                          {e.region} · {compact[e.kind]}
-                        </small>
-                      </span>
-                    </a>
-                    <div>
-                      <Source {...e} />
-                      {panel === "saved" && (
-                        <button onClick={() => save(e.name)}>빼기</button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-                {panel === "search" && (!hits.length || more.length > 0) && (
+                {hits.map((e) => hit(e))}
+                {(!hits.length || more.length > 0) && (
                   <>
                     <h3>아직 확인하지 못한 곳</h3>
                     {more.map((e) => (
@@ -270,7 +409,13 @@ export function Shell({
 }
 export function Source({ slug, week }: { slug: string; week: string }) {
   return slug ? (
-    <a className="source" href={source(slug)} target="_blank" rel="noreferrer">
+    <a
+      className="source"
+      style={{ whiteSpace: "nowrap" }}
+      href={source(slug)}
+      target="_blank"
+      rel="noreferrer"
+    >
       GenRank · {week} 측정 주
     </a>
   ) : null;

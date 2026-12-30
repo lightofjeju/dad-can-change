@@ -1,0 +1,170 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Shell } from "../app/Shell";
+import { lookup, places, saved, regions } from "../lib/catalog";
+import { labels, pathFor, source } from "../lib/core";
+import { weekLabel, period, oldRecord, tally } from "../lib/measurement";
+
+// 서버 전용 표시에는 Next와 같은 조건을 쓰고 React DOM은 Node에서 직접 렌더링한다.
+Object.assign(globalThis, { AsyncLocalStorage });
+const hooks = registerHooks({
+  resolve(s, c, next) {
+    return next(
+      s,
+      s === "server-only"
+        ? { ...c, conditions: [...c.conditions, "react-server"] }
+        : c,
+    );
+  },
+});
+delete process.env.DATA_GO_KR_KEY;
+delete process.env.GENRANK_API_KEY;
+const { Destination, Directory } = await import("../app/content");
+const { info, metadata } = await import("../lib/meta");
+const { GET: image } = await import("../app/image/[kind]/[slug]/route");
+const { GET: fact } = await import("../app/image/fact/route");
+const { shareImage } = await import("../app/ShareImage");
+hooks.deregister();
+function html(element: React.ReactNode) {
+  return renderToStaticMarkup(
+    <Shell entries={[]} questions={[]} regions={[]}>
+      {element}
+    </Shell>,
+  );
+}
+const request = new Request("http://localhost/");
+function picture(kind: string, slug: string) {
+  return image(request, { params: Promise.resolve({ kind, slug }) });
+}
+async function png(response: Response) {
+  assert.match(response.headers.get("content-type")!, /image\/png/);
+  assert.match(response.headers.get("cache-control")!, /no-store/);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.deepEqual(
+    [bytes.readUInt32BE(16), bytes.readUInt32BE(20)],
+    [1200, 630],
+  );
+  return bytes;
+}
+test("한국 시각 일요일과 자료 기준일 경계, 누락된 질문 수", () => {
+  const sunday = Date.parse("2027-01-02T15:00:00Z");
+  assert.equal(weekLabel("2026-12-27", sunday - 1), "이번 주");
+  assert.equal(weekLabel("2026-12-27", sunday), "2026-12-27 주");
+  assert.equal(oldRecord("2026-01-03", sunday), false);
+  assert.equal(oldRecord("2026-01-02", sunday), true);
+  assert.equal(period(saved.slice(0, -1)).count, 13);
+  assert.deepEqual(tally(places), { men: 53, women: 40, none: 33, unknown: 0 });
+});
+test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", async () => {
+  const body = html(
+    await Destination({ place: lookup.get("서울숲")!, home: true }),
+  );
+  assert.ok(
+    body.includes(
+      "AI가 추천한 나들이 장소 가운데 공중화장실 자료로 확인한 126곳, 그중 73곳은 남자화장실에 교환대 기록이 없어요. 문을 밀어 확인하세요.",
+    ),
+  );
+  assert.ok(
+    body.indexOf("새 문 12개") > 0 &&
+      body.indexOf("새 문 12개") < body.indexOf('class="wrap evidence"'),
+  );
+  for (const slug of new Set(saved.map((q) => q.slug)))
+    assert.ok(body.includes(source(slug)));
+  for (const word of [
+    "답변 318편",
+    "등록 기록 9,834건",
+    "2026-12-31",
+    "근거 질문 보기",
+    "/image/fact",
+  ])
+    assert.ok(body.includes(word), word);
+  await png(await fact());
+});
+test("지역·질문의 저장본 복도와 공유 그림", async () => {
+  for (const [kind, slug] of [
+    ["r", "경상북도 경주시"],
+    ["q", "places-best-general"],
+  ]) {
+    const body = html(await Directory({ kind, slug }));
+    assert.match(body, /공중화장실 저장본/);
+    assert.match(body, /연 문 0 \/ \d+/);
+    assert.doesNotMatch(body, /class="memo"/);
+    await png(await picture(kind, slug));
+  }
+});
+test("모든 장소와 지역, 질문의 첫 HTML과 메타데이터", async () => {
+  const pages = [
+    ...places.map((p) => ["p", p.name]),
+    ...regions.map((r) => ["r", r]),
+    ...[...new Set(saved.map((q) => q.slug))].map((q) => ["q", q]),
+  ];
+  const urls = new Set();
+  for (const [kind, slug] of pages) {
+    const body = html(
+      kind === "p"
+        ? await Destination({ place: lookup.get(slug)! })
+        : await Directory({ kind, slug }),
+    );
+    const meta = await metadata(kind, slug);
+    assert.ok(meta.title && meta.description && meta.openGraph?.images, slug);
+    assert.ok(
+      body.includes("https://www.genrank.com/ko-kr/q/") &&
+        body.includes("측정 주"),
+      slug,
+    );
+    if (kind !== "q") assert.ok(body.includes("행정안전부 기준일"), slug);
+    urls.add(meta.alternates?.canonical);
+  }
+  assert.equal(urls.size, 213);
+});
+test("모든 별칭은 정식 장소로 영구 이동", async () => {
+  for (const [alias, p] of lookup) {
+    if (alias === p.name) continue;
+    await assert.rejects(
+      info("p", encodeURIComponent(alias)),
+      (e: { digest: string }) =>
+        e.digest.includes(";" + pathFor(p.name) + ";308;"),
+    );
+  }
+});
+test("당일 변경된 화장실은 본문·메타·공유 PNG에 같이 반영", async (t) => {
+  const p = lookup.get("1100고지")!;
+  const cache = new Map();
+  Object.assign(globalThis, {
+    __incrementalCache: {
+      generateSimpleCacheKey: async (k: string) => k,
+      get: async (k: string) => cache.get(k),
+      set: async (k: string, value: unknown) => cache.set(k, { value }),
+    },
+  });
+  process.env.DATA_GO_KR_KEY = "test";
+  const r = p.rooms[0];
+  const calls = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: [
+        {
+          MNG_NO: r.id,
+          RSTRM_NM: r.name,
+          DAT_CRTR_YMD: "2027-01-01",
+          DIAP_EXCHCON_EN: "Y",
+          DIAP_EXCHCON_PLC: "남자화장실",
+        },
+      ],
+    }),
+  );
+  const body = html(await Destination({ place: p }));
+  assert.ok(body.includes(labels.men));
+  assert.ok((await metadata("p", p.name)).description?.includes(labels.men));
+  const actual = await png(await picture("p", p.name));
+  const expected = await png(
+    await shareImage(p.name, {
+      ...p,
+      rooms: [{ ...r, kind: "men", date: "2027-01-01" }],
+    }),
+  );
+  assert.ok(actual.equals(expected));
+  assert.equal(calls.mock.callCount(), 1);
+});

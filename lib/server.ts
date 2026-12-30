@@ -2,9 +2,16 @@ import "server-only";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { after } from "next/server";
-import { check, update, once, quota, type Read } from "./refresh";
+import {
+  check,
+  update,
+  once,
+  quota,
+  recentQuestions,
+  type Read,
+} from "./refresh";
 import { saved } from "./catalog";
-import type { Room, Question } from "./core";
+import { mergeRooms, type Room, type Question } from "./core";
 
 const day = () => Math.floor((Date.now() + 9 * 3600000) / 86400000);
 function shared() {
@@ -28,16 +35,43 @@ const weekKey = (offset: number) => {
   const sunday = day() - ((day() + 4) % 7) - offset * 7;
   return new Date(sunday * 86400000).toISOString().slice(0, 10);
 };
-function weekly(week: string, rows?: Question[]) {
+function weekly(week: string, rows?: Question[], slug = "") {
   return unstable_cache(
     async () => {
       if (!rows) throw Error("저장 전");
       return rows;
     },
-    ["week-v2", week],
+    ["week-v3", week, slug],
     { revalidate: 35 * 86400 },
   )();
 }
+
+// 최초 저장된 주간 캐시는 덮어쓸 수 없다. 그때 빠졌던 질문만
+// 질문별 키로 보충한다. 끝내 오지 않으면 앞 주의 날짜와 답을 유지한다.
+async function readWeek(week: string) {
+  const batch = await weekly(week).catch(() => []);
+  return Promise.all(
+    batch.map(async (q) => {
+      if (q.week === week) return q;
+      const late = await weekly(week, undefined, q.slug).catch(() => []);
+      return late[0] ?? q;
+    }),
+  );
+}
+
+async function saveWeek(rows: Question[]) {
+  const week = rows.at(-1)!.week;
+  const latest = new Map(rows.map((q) => [q.slug, q]));
+  const batch = await weekly(week, [...latest.values()]);
+  await Promise.all(
+    batch.map(async (q) => {
+      const next = latest.get(q.slug);
+      if (q.week !== week && next?.week === week)
+        await weekly(week, [next], q.slug);
+    }),
+  );
+}
+
 async function history() {
   const lastSaved = saved
     .map((q) => q.week)
@@ -47,18 +81,10 @@ async function history() {
     [0, 1, 2, 3].map(async (offset) => {
       const week = weekKey(offset);
       if (week <= lastSaved) return [];
-      return weekly(week).catch(() => []);
+      return readWeek(week);
     }),
   );
-  const rows = [
-    ...new Map(
-      [...state.last, ...recent.flat()].map((q) => [q.slug + q.week, q]),
-    ).values(),
-  ];
-  const weeks = [...new Set(rows.map((q) => q.week))].sort().slice(-4);
-  return rows
-    .filter((q) => weeks.includes(q.week))
-    .sort((a, b) => a.week.localeCompare(b.week));
+  return recentQuestions([...state.last, ...recent.flat()]);
 }
 
 export const edition = cache(async (): Promise<Read<Question[]>> => {
@@ -66,30 +92,34 @@ export const edition = cache(async (): Promise<Read<Question[]>> => {
   if (!token) return update(saved);
   const hour = String(Math.floor(Date.now() / 3600000));
   const result = state
-    .questions(hour, () =>
-      unstable_cache(
-        async () => {
-          const previous = await history();
-          const data = await update(previous, token);
-          if (data.status === "latest") {
-            state.last = data.value;
-            const newest = data.value.at(-1)!.week;
-            if (newest !== previous.at(-1)!.week)
-              await weekly(
-                newest,
-                data.value.filter((q) => q.week === newest),
-              ).catch(() => {});
-          }
-          return data;
-        },
-        ["trip-v2", hour],
+    .questions(hour, async () => {
+      // Next는 unstable_cache 콜백 안에서 또 호출한 캐시의 읽기를 건너뛴다.
+      const previous = await history();
+      state.last = previous;
+      const data = await unstable_cache(
+        () => update(previous, token),
+        ["trip-v3", hour],
         { revalidate: 3600 },
-      )(),
-    )
+      )();
+      state.last = data.value;
+      const newest = data.value.at(-1)!.week;
+      if (
+        data.status === "latest" &&
+        data.value.some(
+          (q) =>
+            q.week === newest &&
+            !previous.some((p) => p.week === q.week && p.slug === q.slug),
+        )
+      )
+        await saveWeek(data.value).catch(() => {});
+      return data;
+    })
     .catch(() => ({ value: state.last, status: "offline" as const }));
   const current = await Promise.race([
     result,
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), 1100)),
+    new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), 1100).unref(),
+    ),
   ]);
   if (current) {
     state.last = current.value;
@@ -104,8 +134,17 @@ export const inspect = cache(async (rooms: Room[]) => {
   const token = key(process.env.DATA_GO_KR_KEY);
   if (!token) return { rooms, statuses: ["missing" as const] };
   const today = day();
-  const pending = Promise.all(
-    rooms.map((r) => {
+  const records = rooms.flatMap(({ ids, dates, ...room }) =>
+    (ids ?? [room.id]).map((id) => ({
+      ...room,
+      id,
+      date: dates?.[id] ?? room.date,
+    })),
+  );
+  // 본문·메타·이미지 모두 같은 날짜의 조회 결과를 쓴다. 별도의 화면별
+  // 타임아웃을 두지 않고 check의 요청 제한 시간과 실패 처리도 공유한다.
+  const reads = await Promise.all(
+    records.map((r) => {
       const id = today + "-" + r.id;
       return state
         .toilet(id, () =>
@@ -114,25 +153,15 @@ export const inspect = cache(async (rooms: Room[]) => {
               if (!state.take(today)) return { value: r, status: "limit" };
               return check(r, token);
             },
-            ["restroom-v1", id],
+            ["restroom-v2", id],
             { revalidate: 86400 },
           )(),
         )
         .catch(() => ({ value: r, status: "offline" as const }));
     }),
   );
-  const reads = await Promise.race([
-    pending,
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), 1250)),
-  ]);
-  if (!reads) {
-    after(async () => {
-      await pending;
-    });
-    return { rooms, statuses: ["slow" as const] };
-  }
   return {
-    rooms: reads.map((r) => r.value),
+    rooms: mergeRooms(reads.map((r) => r.value)),
     statuses: [...new Set(reads.map((r) => r.status))],
   };
 });

@@ -3,7 +3,7 @@ const config: NextConfig = {
   devIndicators: false,
   htmlLimitedBots: /.*/,
   outputFileTracingIncludes: {
-    "/image/*/*": [
+    "/image/**": [
       "./node_modules/pretendard/dist/web/static/woff/Pretendard-Bold.woff",
     ],
   },

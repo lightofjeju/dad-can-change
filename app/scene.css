@@ -115,7 +115,19 @@
     2cqw 0 5cqw #0005;
 }
 .open .door {
-  transform: rotateY(98deg);
+  transform: rotateY(90deg);
+  visibility: hidden;
+  transition:
+    transform 0.72s cubic-bezier(0.22, 0.73, 0.22, 1),
+    visibility 0s 0.72s;
+}
+.open .frame::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1.6cqw;
+  background: linear-gradient(90deg, #123b38, #268c83 70%, #15534f);
+  pointer-events: none;
 }
 .set .sign {
   top: 13%;
@@ -386,15 +398,44 @@
   scale: -1 1;
 }
 .set .roomName {
-  top: 7%;
+  top: 4%;
+  width: 94%;
   left: 50%;
   transform: translateX(-50%);
   padding: 0.55cqw 2cqw;
   color: var(--ink);
   background: var(--paper);
   border-radius: 0.8cqw;
-  font-size: 3.7cqw;
+  font-size: 3.5cqw;
   line-height: 1.3;
-  white-space: nowrap;
+  white-space: normal;
   box-shadow: 0 0.5cqw 0.6cqw #142f4726;
+  z-index: 1;
+}
+.roomName b {
+  display: block;
+  color: var(--teal);
+}
+.set .paper.missingLocation {
+  font-size: 3.6cqw;
+  line-height: 1.24;
+}
+.hall .scene {
+  box-shadow: none;
+}
+.hall .tiles {
+  background-image:
+    linear-gradient(90deg, #9c998d70 1px, #fff9 2px, transparent 3px),
+    linear-gradient(#a09b8f70 1px, #fff9 2px, transparent 3px),
+    linear-gradient(#fffdf1, transparent 52%, #cccbbc);
+}
+.hall .floor {
+  background-size: 25cqw 25cqw;
+}
+.hall .shine {
+  display: none;
+}
+.hall .set .prompt {
+  padding-inline: 0.6em;
+  gap: 5px;
 }

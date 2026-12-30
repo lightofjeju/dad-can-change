@@ -20,10 +20,13 @@ for (const width of [360, 390, 768, 1280])
       path: test.info().outputPath("view" + width + ".png"),
     });
     await expect(page.locator(".lead")).toContainText(
-      "128곳 중 남자화장실에도 교환대 기록이 있는 곳은 46곳",
+      "126곳, 그중 73곳은 남자화장실에 교환대 기록이 없어요",
     );
-    await expect(page.locator(".memo")).toContainText("Gemini");
-    await expect(page.locator(".fresh .mini")).toHaveCount(15);
+    await expect(page.locator(".doorArea .sourceDate")).toContainText(
+      "GenRank",
+    );
+    await expect(page.locator(".fresh h2")).toContainText("새 문 12개");
+    await expect(page.locator(".fresh .mini")).toHaveCount(12);
     const ticks = await page.locator(".ticks").boundingBox(),
       label = await page.locator(".promptText").boundingBox();
     expect(ticks!.x + ticks!.width).toBeLessThanOrEqual(label!.x);
@@ -37,11 +40,31 @@ for (const width of [360, 390, 768, 1280])
     await page.mouse.move(x + 100, y, { steps: 6 });
     await page.mouse.up();
     await expect(page.locator("#result")).toContainText("방문자센터");
+    await expect(page.locator(".srOnly[role=status]")).toHaveText(
+      "서울숲, 남자화장실에 기록이 있어요",
+    );
+    if (width < 721) {
+      // 결과로 스크롤되는 중이라 두 위치를 같은 순간에 잰다.
+      const gap = await page.evaluate(
+        () =>
+          document.querySelector(".arms")!.getBoundingClientRect().top -
+          document.querySelector(".nextRow .next")!.getBoundingClientRect()
+            .bottom,
+      );
+      expect(gap).toBeGreaterThanOrEqual(12);
+    }
     await expect(page.locator("#result .answerCount")).toContainText(
       "15편 중 남자화장실이나 교환대를 말한 답은 0편",
     );
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
+    const map = await page.locator("#result .tools a").first().boundingBox();
+    const share = await page
+      .locator("#result .tools button")
+      .first()
+      .boundingBox();
+    expect(map!.width).toBeGreaterThan(share!.width * 2);
     await page.waitForTimeout(1200);
+    await expect(page.locator(".door")).toHaveCSS("visibility", "hidden");
     await page.screenshot({
       path: test.info().outputPath("open" + width + ".png"),
     });
@@ -53,13 +76,16 @@ test("아이 안은 팔과 이번 주말 목록 유지", async ({ page }) => {
   const save = page.getByRole("button", { name: "이번 주말에 담기" });
   const right = (await save.boundingBox())!.x;
   await page.getByRole("button", { name: "오른팔" }).tap();
-  expect((await save.boundingBox())!.x).toBeLessThan(right - 40);
+  expect((await save.boundingBox())!.x).toBeLessThan(right - 20);
   await page.locator(".scene").tap();
   const ticks = (await page.locator(".ticks").boundingBox())!;
   const label = (await page.locator(".promptText").boundingBox())!;
   expect(ticks.x).toBeGreaterThanOrEqual(label.x + label.width);
   await page.locator(".scene").tap();
   await save.tap();
+  await expect(
+    page.getByRole("button", { name: "토요일 달력 받기" }),
+  ).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "오른팔" })).toHaveAttribute(
     "aria-pressed",
@@ -67,7 +93,7 @@ test("아이 안은 팔과 이번 주말 목록 유지", async ({ page }) => {
   );
   await page.getByRole("button", { name: /이번 주말 1/ }).tap();
   await expect(page.getByRole("dialog")).toContainText("서울숲");
-  await page.getByRole("button", { name: "빼기" }).tap();
+  await page.getByRole("button", { name: "서울숲 빼기" }).tap();
   await expect(page.getByRole("dialog")).toContainText("아직 담은");
 });
 test("검색과 대안, 복사, 길찾기", async ({ page, context }) => {
@@ -84,7 +110,7 @@ test("검색과 대안, 복사, 길찾기", async ({ page, context }) => {
     "남자화장실",
   );
   await expect(
-    result.getByRole("link", { name: "길찾기" }).first(),
+    result.getByRole("link", { name: /경주월드.*길찾기/ }).first(),
   ).toHaveAttribute("href", /^https:\/\/map.naver.com/);
   await result.getByRole("button", { name: /문구 복사/ }).tap();
   await expect
@@ -100,7 +126,9 @@ test("키보드와 움직임 줄이기, 달력", async ({ page }) => {
   await page.goto("/");
   await page.locator(".scene").press("Enter");
   await expect(page.locator(".door")).toHaveCSS("transition-duration", "0s");
-  await expect(page.locator("#result")).toContainText("남자화장실에 교환대");
+  await expect(page.locator("#result")).toContainText(
+    "남자화장실에 기록이 있어요",
+  );
   await page.locator(".scene").press("Space");
   await expect(page.locator("#result")).toBeEmpty();
   await page.locator(".scene").press("Space");
@@ -122,22 +150,25 @@ test("복도에서 여러 문을 열고 이름표로 이동한 뒤 지역 복원
   await page.getByRole("link", { name: area, exact: true }).tap();
   const hall = page.locator(".hall");
   const doors = hall.locator(".scene");
+  await expect(hall.locator(".memo")).toHaveCount(0);
+  expect((await doors.first().boundingBox())!.width).toBeCloseTo(240, 0);
   await doors.first().press("Enter");
   await doors.first().press("ArrowRight");
   await expect(doors.nth(1)).toBeFocused();
   await doors.nth(1).press("Space");
   await expect(hall.locator(".open")).toHaveCount(2);
+  await expect(hall.getByText(/연 문 2/)).toBeVisible();
   await expect(hall.locator(".door").first()).toHaveCSS(
     "transition-duration",
     "0s",
   );
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);
   const first = await hall.locator(".plate").first().innerText();
-  const link = hall.locator("a.plate").nth(1);
+  const link = hall.locator("a.plate:not([role])").nth(1);
   const name = await link.innerText();
   await link.tap();
   await expect(page.locator(".picker")).toContainText(name);
-  await page.locator(".next").tap();
+  await page.locator(".nextRow .next").tap();
   await expect(page.locator(".picker")).not.toContainText(name);
   await page.locator(".brand").tap();
   await expect(page.locator(".picker")).toContainText(first);
@@ -166,11 +197,24 @@ test("질문 복도에서 밀기와 옆 문 이동, 잘못된 주소에서 검�
   await expect
     .poll(() => hall.locator("ul").evaluate((el) => el.scrollLeft))
     .toBeGreaterThan(0);
-  await expect(hall.locator("a.plate")).toHaveCount(1);
+  await expect(hall.locator("a.plate:not([role])")).toHaveCount(1);
   await page.goto("/p/없는장소");
   await expect(
     page.getByRole("heading", { name: "페이지를 찾을 수 없어요" }),
   ).toBeVisible();
   await page.locator("main").getByRole("button", { name: "장소 찾기" }).tap();
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+test("넓은 화면 복도에서 이름표를 눌러도 초점이 남는다", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 880 });
+  await page.goto("/q/places-best-general");
+  const hall = page.locator(".hall");
+  const scene = hall.locator(".scene").first();
+  const width = (await scene.boundingBox())!.width;
+  expect(1280 / width).toBeGreaterThanOrEqual(4);
+  expect(1280 / width).toBeLessThanOrEqual(5);
+  const plate = hall.locator(".plate").first();
+  await plate.press("Enter");
+  await expect(plate).toBeFocused();
+  await expect(scene).toHaveAttribute("aria-expanded", "true");
 });

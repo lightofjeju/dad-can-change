@@ -19,10 +19,13 @@ function fold(s: string) {
   }
   return result;
 }
-export function calendar(name: string, r: Room, now = new Date()) {
+export function nextSaturday(now = new Date()) {
   const d = new Date(+now + 9 * 3600000);
   d.setUTCDate(d.getUTCDate() + (6 - d.getUTCDay() || 7));
-  const date = d.toISOString().slice(0, 10).replaceAll("-", "");
+  return d.toISOString().slice(0, 10);
+}
+export function calendar(name: string, r: Room, now = new Date()) {
+  const date = nextSaturday(now).replaceAll("-", "");
   const stamp = now.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   const info = [
     r.name,

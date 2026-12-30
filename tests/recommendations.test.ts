@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { summarize, sentence } from "../lib/core";
 import {
   evidence,
@@ -8,6 +9,7 @@ import {
   saved,
   lookup,
   places,
+  references,
 } from "../lib/catalog";
 
 const forest = lookup.get("서울숲")!;
@@ -15,14 +17,60 @@ test("서울숲의 최근 원문과 출처, 다음 문", () => {
   const e = evidence(forest, saved);
   assert.equal(e.total, 15);
   assert.equal(e.model, "Gemini 3.5 Flash Lite");
-  assert.equal(
-    e.quote,
-    "둘레길 및 공원: 서울 안에서는 하늘공원, 서울숲, 또는 북한산 둘레길이나 남산 산책로가 가볍게 걷기 좋아요.",
-  );
+  assert.equal(e.quote, "");
   assert.equal(e.week, "2026-12-27");
   assert.equal(e.mentioned, 0);
-  assert.equal(nextPlace(forest, saved)?.name, "청계천");
+  assert.equal(nextPlace(forest, saved)?.name, "서울식물원");
   for (const p of places) assert.notEqual(nextPlace(p, saved)?.name, p.name);
+});
+test("주어가 다르거나 행사·운영 정보뿐인 문장은 인용하지 않는다", () => {
+  for (const text of [
+    "감천문화마을: 광안리는 걷기 좋아요.",
+    "핵심 포인트: 광안리는 걷기 좋아요.",
+    "광안리, 해운대, 감천문화마을.",
+    "광안리·해운대·감천문화마을이 대표적입니다.",
+    "광안리와 해운대가 좋아요.",
+    "광안리: 해운대, 송정해변입니다.",
+    "광안리: 대표 명소는 해운대와 송정입니다.",
+    "광안리: 바다 호텔이 유명하고 광안리까지 가까워요.",
+    "광안리는 추천 안합니다.",
+    "광안리는 별로예요.",
+    "광안리: 여름 공연은 종료됐어요.",
+    "광안리나 해운대가 좋아요.",
+    "광안리에서 쇼핑하고 싶다면 다른 매장이 좋아요.",
+    "광안리: 운영 시간은 오전 10시부터입니다.",
+    "광안리: 입장료는 무료입니다.",
+    "광안리는 자세한 사항은 홈페이지에서 확인하세요.",
+    "광안리에서는 지난주 행사가 열렸습니다.",
+    "... 광안리는 걷기 좋아요.",
+    "광안리는 추천하지 않아요.",
+    "광안리에는 그늘이 없어요.",
+    "### 광안리\n가족이 걷기 좋은 곳이에요.",
+    "| 광안리 | 가족이 걷기 좋은 곳이에요. |",
+  ])
+    assert.equal(sentence(text, ["광안리"]), "", text);
+});
+test("본문에 없는 지도 링크·이름은 장소 근거에서 제외한다", () => {
+  const p = lookup.get("세종문화회관")!;
+  assert.ok(
+    !references(p, saved).some(
+      (q) => q.slug === "entertainment-best-general-13",
+    ),
+  );
+  assert.deepEqual(references({ ...p }, saved), references(p, saved));
+  const q = summarize({
+    question: { slug: "a", text: "질문" },
+    week_start: "2027-01-03",
+    responses: [
+      {
+        response_text:
+          "- [세종문화회관](https://map.naver.com/p/entry/place/1)",
+        entities: [{ name: p.name }],
+      },
+    ],
+    entities: [{ name: p.name }],
+  });
+  assert.deepEqual(q.names, []);
 });
 test("링크와 각주 제거, 90자 초과나 제목뿐인 줄은 생략", () => {
   assert.equal(
@@ -61,7 +109,7 @@ test("별칭 중복과 두 표현을 한 편으로 집계하고 최신 답변에
       },
       {
         model_id: "y",
-        response_text: "다른 문장",
+        response_text: "국립과천과학관",
         entities,
         measured_at: "2027-01-03T01:00:00Z",
       },
@@ -82,14 +130,30 @@ test("별칭 중복과 두 표현을 한 편으로 집계하고 최신 답변에
   );
 });
 test("저장본 전체의 쪽지와 새 장소, 지역 밖 다음 문을 대조한다", () => {
+  const document = readFileSync(
+    new URL("../docs/quotes.txt", import.meta.url),
+    "utf8",
+  )
+    .trim()
+    .split("\n");
+  const allLines = saved.flatMap((q) =>
+    q.answers.flatMap((a) =>
+      Object.entries(a.lines).map(
+        ([n, line]) => lookup.get(n)!.name + " | " + line,
+      ),
+    ),
+  );
+  assert.equal(document.length, 117);
+  assert.deepEqual(document.sort(), allLines.sort());
   const notes = places.map((p) => evidence(p, saved)).filter((e) => e.quote);
-  assert.equal(notes.length, 99);
+  assert.equal(notes.length, 25);
+  assert.equal(evidence(lookup.get("경주월드")!, saved).quote, "");
   for (const e of notes) {
     assert.ok(e.model && e.week && e.slug);
     assert.ok([...e.quote].length <= 90);
     assert.doesNotMatch(e.quote, /[\\*\[\]\n]|https?:|언급률|순위/);
   }
-  assert.equal(newcomers(saved).length, 15);
+  assert.equal(newcomers(saved).length, 12);
   assert.deepEqual(newcomers(saved.filter((q) => q.week !== "2026-12-13")), []);
   const p = places.find(
     (p) =>

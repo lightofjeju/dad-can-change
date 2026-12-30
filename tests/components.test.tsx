@@ -15,7 +15,7 @@ import {
 import { classify } from "../lib/core";
 import { Shell } from "../app/Shell";
 import { Hall, Memo } from "../app/Doors";
-import { Visit, Start, Details } from "../app/Visit";
+import { Visit, Start, Details, ShareFact } from "../app/Visit";
 
 const { window: w } = new JSDOM("<html lang='ko'><body></body></html>", {
   url: "http://localhost:3417/",
@@ -63,6 +63,7 @@ function screen(name: string) {
       <Visit
         place={place}
         referral={evidence(place, saved)}
+        refs={references(place, saved)}
         next={"/p/" + nextPlace(place, saved)?.name}
         other={alternatives(place).slice(0, 3)}
       >
@@ -73,12 +74,20 @@ function screen(name: string) {
 }
 test("한 손으로 문 밀기, 팔 변경, 저장과 복원", () => {
   let ui = screen("서울숲");
-  const door = ui.getByRole("button", { name: /밀어서/ });
+  const status = ui.getByRole("status");
+  assert.equal(status.textContent, "");
+  const door = ui.getByRole("button", { name: /서울숲.*밀어서/ });
   fireEvent.pointerDown(door, { clientX: 35, pointerId: 1 });
   fireEvent.pointerMove(door, { clientX: 90, pointerId: 1 });
   fireEvent.pointerUp(door, { clientX: 120, pointerId: 1 });
   assert.equal(door.getAttribute("aria-expanded"), "true");
-  assert.ok(ui.getByText("서울숲 방문자센터 화장실"));
+  assert.equal(status.textContent, "서울숲, 남자화장실에 기록이 있어요");
+  const main = ui.container.querySelector(".result h2 + h3")!;
+  assert.match(main.textContent!, /서울숲/);
+  const url = ui.container.querySelector(".tools a")!.getAttribute("href")!;
+  assert.ok(decodeURIComponent(url).endsWith("/" + main.textContent));
+  assert.ok(ui.getAllByRole("link", { name: /서울숲.*길찾기/ }).length);
+  assert.ok(ui.getByText("근거 질문 보기"));
   fireEvent.click(ui.getByRole("button", { name: "오른팔" }));
   fireEvent.click(ui.getByRole("button", { name: "이번 주말에 담기" }));
   ui.unmount();
@@ -88,7 +97,7 @@ test("한 손으로 문 밀기, 팔 변경, 저장과 복원", () => {
     "right",
   );
   fireEvent.click(ui.getByRole("button", { name: /이번 주말 1/ }));
-  fireEvent.click(ui.getByRole("button", { name: "빼기" }));
+  fireEvent.click(ui.getByRole("button", { name: "서울숲 빼기" }));
   assert.equal(localStorage.getItem("weekend"), "[]");
 });
 test("여자화장실만 기록된 장소의 대안, 전화, 복사, 공유", async () => {
@@ -134,9 +143,17 @@ test("복도는 문을 따로 열고 이름표에서 이동한다", () => {
   });
   const ui = render(<Hall items={items} region="서울특별시 성동구" />);
   assert.equal(localStorage.getItem("region"), "서울특별시 성동구");
-  assert.equal(ui.container.querySelectorAll("a.plate").length, 0);
+  assert.equal(ui.container.querySelectorAll("a.plate:not([role])").length, 0);
+  assert.ok(ui.getByText("연 문 0 / 3"));
+  assert.equal(ui.container.querySelector(".memo"), null);
+  const plate = ui.container.querySelector<HTMLElement>(".plate")!;
+  plate.focus();
+  fireEvent.click(plate);
+  assert.equal(document.activeElement, plate);
+  assert.ok(ui.getByText("연 문 1 / 3"));
   for (const door of ui.getAllByRole("button", { name: /밀어서/ }))
     fireEvent.click(door);
+  assert.ok(ui.getByText("연 문 3 / 3"));
   assert.equal(ui.container.querySelectorAll(".scene.open").length, 3);
   assert.equal(
     ui.getByRole("link", { name: "경주월드" }).getAttribute("href"),
@@ -195,15 +212,20 @@ test("질문만 남긴 경우와 오래된 자료의 연락처 안내", () => {
   );
   assert.equal(ui.container.querySelector("blockquote"), null);
   assert.ok(ui.getByText(/지도에서 연락처를/));
+  assert.ok(ui.getByText("표시할 번호가 없어요"));
   assert.ok(ui.container.textContent!.includes(info.text));
   assert.ok(!ui.container.textContent!.includes("전화로 확인"));
 });
-test("서울숲에는 시설 안내 없이 최신 인용과 다음 문 표시", () => {
+test("서울숲에는 시설 안내 없이 근거 질문과 다음 문 표시", () => {
   const ui = screen("서울숲");
-  assert.match(ui.container.querySelector(".memo")!.textContent!, /Gemini/);
+  assert.ok(
+    ui.container.querySelector(
+      ".doorArea > .sourceDate, .doorArea > .source .sourceDate",
+    ),
+  );
   assert.equal(
     ui.getByRole("link", { name: "다음 문" }).getAttribute("href"),
-    "/p/청계천",
+    "/p/서울식물원",
   );
   fireEvent.click(ui.getByRole("button", { name: /밀어서/ }));
   assert.doesNotMatch(ui.container.textContent!, /큰 시설/);
@@ -228,7 +250,7 @@ test("지역을 기억해도 서버 HTML에는 서울숲의 원문과 기록, �
   );
   const doc = new JSDOM(html).window.document;
   assert.match(doc.querySelector(".picker")!.textContent!, /서울숲/);
-  assert.match(doc.querySelector(".memo")!.textContent!, /Gemini/);
+  assert.match(doc.querySelector(".doorArea .source")!.textContent!, /GenRank/);
   assert.match(doc.querySelector(".records")!.textContent!, /방문자센터/);
   assert.equal(
     doc.querySelectorAll(".dates").length,
@@ -247,8 +269,85 @@ test("없는 주소와 오류 화면은 한국어로 장소 찾기를 연다", (
         <Page />
       </Shell>,
     );
-    fireEvent.click(ui.container.querySelector("main button")!);
+    fireEvent.click(ui.container.querySelector("main .link")!);
     assert.ok(ui.getByRole("dialog"));
     ui.unmount();
   }
+});
+test("오류 화면에서 재시도", () => {
+  let retries = 0;
+  const ui = render(
+    <Shell entries={[]} regions={[]} questions={[]}>
+      <ErrorPage reset={() => retries++} />
+    </Shell>,
+  );
+  fireEvent.click(ui.getByRole("button", { name: "다시 시도" }));
+  assert.equal(retries, 1);
+});
+test("입점 매장과 역이 근거인 경우와 장소명 지도 검색", () => {
+  for (const [name, room] of [
+    ["스타필드 하남", "이마트트레이더스하남 화장실(고객)"],
+    ["HDC아이파크몰", "용산역"],
+    ["롯데월드몰", "롯데마트 월드타워점"],
+  ]) {
+    const ui = screen(name);
+    fireEvent.click(ui.getByRole("button", { name: /밀어서/ }));
+    assert.equal(ui.container.querySelector("h2 + h3")?.textContent, room);
+    assert.equal(
+      decodeURIComponent(
+        ui.container.querySelector(".tools a")!.getAttribute("href")!,
+      ),
+      "https://map.naver.com/p/search/" + name + " " + room,
+    );
+    ui.unmount();
+  }
+});
+test("대표를 포함해 여섯 곳까지 바로 보이고 나머지는 더 보기로 연다", () => {
+  const ui = screen("서울식물원");
+  fireEvent.click(ui.getByRole("button", { name: /밀어서/ }));
+  assert.equal(
+    ui.container.querySelectorAll(".primaryName,.recordNames > ul li").length,
+    6,
+  );
+  assert.ok(ui.getByText(/더 보기 ·/));
+  const proof = ui.container.querySelector(".answerCount .proof")!;
+  assert.ok(proof.querySelector('a[href^="https://www.genrank.com/ko-kr/q/"]'));
+});
+test("기기 공유가 없으면 집계 그림 주소를 복사한다", async () => {
+  let clipboard = "";
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: async (s: string) => {
+        clipboard = s;
+      },
+    },
+  });
+  const ui = render(<ShareFact />);
+  fireEvent.click(ui.getByRole("button", { name: "놀라운 사실 공유" }));
+  await ui.findByText("공유 그림 주소를 복사했어요.");
+  assert.equal(clipboard, location.origin + "/image/fact");
+});
+test("설치 위치를 모르는 경우와 오래된 기록을 문에 표시한다", () => {
+  const ui = render(
+    <Hall
+      items={[
+        {
+          name: "시험 장소",
+          kind: "unknown",
+          info: evidence(places[0], saved),
+          date: "2020-06-02",
+        },
+      ]}
+    />,
+  );
+  fireEvent.click(ui.getByRole("button", { name: /밀어서/ }));
+  assert.match(
+    ui.container.querySelector(".roomName")!.textContent!,
+    /2020년 기록/,
+  );
+  assert.equal(
+    ui.container.querySelector(".paper")!.textContent,
+    "교환대가 있다는 기록은 있지만 어느 화장실인지 적혀 있지 않아요",
+  );
 });

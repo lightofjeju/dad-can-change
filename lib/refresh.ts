@@ -13,7 +13,7 @@ export const notices = {
   slow: "응답이 늦어 저장본을 보여 드려요.",
   limit: "오늘 조회 한도를 다 써서 저장본을 보여 드려요.",
   offline: "연결하지 못해 저장본을 보여 드려요.",
-  latest: "최신 자료를 확인했어요.",
+  latest: "오늘 다시 조회했어요.",
 };
 export type Status = keyof typeof notices;
 export type Read<T> = { value: T; status: Status };
@@ -113,6 +113,17 @@ export async function check(
     return failure(value, e);
   }
 }
+// 같은 질문·측정 주는 한 번만 센다. 장기간 빠진 질문은 마지막으로
+// 받은 주를 남겨 두되 이번 주의 응답으로 날짜를 바꾸지 않는다.
+export function recentQuestions(rows: Question[]) {
+  const unique = [
+    ...new Map(rows.map((q) => [q.week + q.slug, q])).values(),
+  ].sort((a, b) => a.week.localeCompare(b.week));
+  const latest = new Map(unique.map((q) => [q.slug, q]));
+  const weeks = new Set([...new Set(unique.map((q) => q.week))].slice(-4));
+  return unique.filter((q) => weeks.has(q.week) || latest.get(q.slug) === q);
+}
+
 export async function update(
   value: Question[],
   key?: string,
@@ -132,15 +143,12 @@ export async function update(
       .sort()
       .at(-1);
     if (!week) throw "empty";
-    if (
-      week <=
-      value
-        .map((q) => q.week)
-        .sort()
-        .at(-1)!
-    )
-      return { value, status: "latest" };
     const slugs = [...new Set(value.map((q) => q.slug))];
+    const received = new Set(
+      value.filter((q) => q.week === week).map((q) => q.slug),
+    );
+    if (value.some((q) => q.week > week) || received.size === slugs.length)
+      return { value, status: "latest" };
     const { results } = await request(
       "questions/results?language=ko&slugs=" + slugs.join(","),
     );
@@ -149,19 +157,22 @@ export async function update(
       if (
         !slugs.includes(r?.question?.slug) ||
         r.week_start !== week ||
-        !r.question.text?.trim()
+        received.has(r.question.slug) ||
+        typeof r.question.text !== "string" ||
+        !r.question.text.trim() ||
+        !Array.isArray(r.responses)
       )
         continue;
-      const q = summarize(r, aliases);
-      if (q.total && q.names.length) fresh.set(q.slug, q);
+      try {
+        const q = summarize(r, aliases);
+        if (q.total >= 3) fresh.set(q.slug, q);
+      } catch {
+        // 한 질문의 응답 형식이 달라져도 나머지는 갱신한다.
+      }
     }
-    if (fresh.size !== slugs.length) throw "empty";
-    const weeks = [...new Set(value.map((q) => q.week))].sort().slice(-3);
+    if (!fresh.size) throw "empty";
     return {
-      value: [
-        ...value.filter((q) => weeks.includes(q.week)),
-        ...fresh.values(),
-      ],
+      value: recentQuestions([...value, ...fresh.values()]),
       status: "latest",
     };
   } catch (e) {
