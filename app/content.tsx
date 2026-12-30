@@ -27,6 +27,7 @@ import { cite, period, weekLabel, tally } from "@/lib/measurement";
 import { Start, Citations, ShareFact } from "./Visit";
 import { Hall, Proof } from "./Doors";
 import { Arms, Source, MiniDoor } from "./Shell";
+import { PlaceSource } from "./PlaceSource";
 
 function Findings({ rows }: { rows: Question[] }) {
   const s = aggregate(rows);
@@ -226,6 +227,7 @@ function Cards({ items, rows }: { items: Place[]; rows: Question[] }) {
         </div>
         <div>
           {refs[0] && <Source slug={refs[0].slug} week={refs[0].week} />}
+          <PlaceSource name={p.name} />
         </div>
       </article>
     );

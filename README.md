@@ -35,6 +35,7 @@ npm run data -- /path/to/source
 
 - `scripts/prepare.ts`가 weeks.json의 2026년 12월 6일, 13일, 20일 각 13개 질문과 pull.json에서 12월 27일에 측정한 지정 질문 14개만 읽는다. 온천 워터파크 질문은 마지막 주에만 있다. pull.json의 다른 주에 반복된 답변은 쓰지 않는다.
 - `data/questions.json`에는 질문과 주별로 유효한 답변 수, 두 표현이 나온 답변 수, 해당 문장 일부와 추천 이름을 남긴다. 답변마다 AI 이름, 측정 시각, 추천 장소, 두 표현 중 하나라도 나왔는지와 인용할 문장을 저장한다.
+- `data/genrank-slugs.json`은 장소 이름과 GenRank 장소 페이지 주소의 짝이다. 장소 기록마다 그 페이지와 추천 질문 페이지로 연결한다.
 - `data/place-map.json`의 연결표에는 장소 안과 같은 건물 주소의 화장실, 해당 장소 이름이 붙은 입구와 주차장 화장실이 들어 있다. 인천로봇랜드, 청계천, 디큐브시티를 뺀 이유는 `excluded`에 있다.
 - 126곳에 연결한 관리번호는 장소마다 세면 526건이고, 서로 다른 번호는 523개다. 이름과 주소, 교환대 상태가 같은 등록은 가장 최근 기준일을 쓴다. 합친 뒤 장소별 화장실 수를 더하면 484곳이다. 여러 장소가 공유하는 화장실까지 한 번만 세면 481곳이다. `data/places.json`에 원래 관리번호와 날짜를 모두 남긴다.
 - `data/areas.json`에는 대안으로 안내할 남자화장실을, `data/national.json`에는 전국 등록 건수와 자료를 받은 날을 담는다. `docs/quotes.txt`에서 모든 측정 주의 쪽지 후보를 ‘장소 | 문장’ 형식으로 검토할 수 있다.
@@ -59,11 +60,11 @@ npm run data -- /path/to/source
 
 ## 서버 조회와 갱신
 
-| 경로 | 요청과 응답 |
-| --- | --- |
-| `https://www.genrank.com/api/v2/runs` | 서버에서 Bearer 인증을 사용한다. language=ko로 받은 runs 중 status가 completed인 가장 최근 week_start를 확인한다. |
-| `https://www.genrank.com/api/v2/questions/results` | language=ko와 slugs로 질문 14개를 한 번에 요청한다. results에서 question.slug, question.text, week_start, responses의 status, model_id, measured_at, response_text, entities.name을 읽는다. 답변별 이름이 빠지면 질문의 entities를 참고한다. |
-| `https://apis.data.go.kr/1741000/public_restroom_info_v2/info_v2` | `cond[MNG_NO::EQ]`로 관리번호 하나를 조회한다. RSTRM_NM, LCTN_ROAD_NM_ADDR, LCTN_LOTNO_ADDR, MNG_INST_NM, TELNO, DIAP_EXCHCON_EN, DIAP_EXCHCON_PLC, DAT_CRTR_YMD를 쓴다. OPN_ATMY_GRP_CD는 저장본에서 관할 지역을 확인할 때 쓴다. |
+| 경로                                                              | 요청과 응답                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `https://www.genrank.com/api/v2/runs`                             | 서버에서 Bearer 인증을 사용한다. language=ko로 받은 runs 중 status가 completed인 가장 최근 week_start를 확인한다.                                                                                                                            |
+| `https://www.genrank.com/api/v2/questions/results`                | language=ko와 slugs로 질문 14개를 한 번에 요청한다. results에서 question.slug, question.text, week_start, responses의 status, model_id, measured_at, response_text, entities.name을 읽는다. 답변별 이름이 빠지면 질문의 entities를 참고한다. |
+| `https://apis.data.go.kr/1741000/public_restroom_info_v2/info_v2` | `cond[MNG_NO::EQ]`로 관리번호 하나를 조회한다. RSTRM_NM, LCTN_ROAD_NM_ADDR, LCTN_LOTNO_ADDR, MNG_INST_NM, TELNO, DIAP_EXCHCON_EN, DIAP_EXCHCON_PLC, DAT_CRTR_YMD를 쓴다. OPN_ATMY_GRP_CD는 저장본에서 관할 지역을 확인할 때 쓴다.            |
 
 - 방문 시 한 시간 단위로 새 측정 주를 확인한다. 정상 답이 3편 이상인 질문만 갱신한다. 늦거나 빠진 질문은 원래 측정 주와 함께 유지하고, 같은 주의 나머지 답을 나중에 보충한다. 최신 주에 일부 질문만 받았을 때는 받은 질문 수를 따로 표시한다.
 - 새 프로세스는 시간별 캐시를 열기 전에 주별 캐시부터 읽는다. 최근 네 측정 주를 남기고, 네 주 내내 빠진 질문은 마지막으로 받은 주도 남긴다. GenRank 응답이 1.1초를 넘기면 우선 앞서 확보한 답을 보여 주고 서버에서 갱신을 마친다.

@@ -3,6 +3,7 @@ import { useState, useContext, useRef, type ReactNode } from "react";
 import { Context, Arms } from "./Shell";
 import { Icon } from "./icons";
 import { Proof, Count, Door, Memo, reduce } from "./Doors";
+import { PlaceSource } from "./PlaceSource";
 import { oldRecord } from "@/lib/measurement";
 import { calendar } from "@/lib/calendar";
 import {
@@ -167,6 +168,7 @@ export function Start({
                 {p.region}
               </a>
             </p>
+            <PlaceSource name={p.name} />
             <div className="records">
               {p.rooms.map((r) => (
                 <div key={r.id} className="alternative">
@@ -372,7 +374,7 @@ export function Visit({
                   )}
                 </div>
               )}
-              <Count info={referral} refs={refs} weeks={weeks} />
+              <Count name={p.name} info={referral} refs={refs} weeks={weeks} />
               {/(몰|스타필드|아울렛|스퀘어원|트리플 스트리트|테마파크|경주월드|서울랜드|벡스코|한국잡월드|스파비스|국립.*관|세종문화회관)/.test(
                 p.name,
               ) && (
@@ -526,8 +528,7 @@ export function ShareFact() {
   return (
     <div className="fact">
       <button className="next" onClick={share}>
-        <Icon name="share" />
-        이 사실 알리기
+        <Icon name="share" />이 사실 알리기
       </button>{" "}
       <a className="link" href="/image/fact">
         그림 보기

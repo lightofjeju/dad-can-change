@@ -83,8 +83,8 @@ export async function check(
     );
     url.search = new URLSearchParams({
       serviceKey: key,
-      page: "1",
-      perPage: "1",
+      pageNo: "1",
+      numOfRows: "1",
       returnType: "JSON",
       "cond[MNG_NO::EQ]": value.id,
     }).toString();

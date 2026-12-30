@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import { labels, source, pathFor, type Kind, type Referral } from "@/lib/core";
 import { period, oldRecord, type Citation } from "@/lib/measurement";
 import { Scene } from "./Scene";
+import { PlaceSource } from "./PlaceSource";
 
 export const reduce = () =>
   typeof matchMedia === "function" &&
@@ -75,10 +76,12 @@ export function Proof({
   );
 }
 export function Count({
+  name,
   info,
   refs = [],
   weeks,
 }: {
+  name: string;
   info: Referral;
   refs?: Citation[];
   weeks?: number;
@@ -89,6 +92,7 @@ export function Count({
       {n > 0 && <>최근 {n}주 동안 </>}이곳을 추천한 AI 답 {info.total}편 중
       남자화장실이나 교환대를 말한 답은 {info.mentioned}편이에요.
       <Proof rows={refs} />
+      <PlaceSource name={name} />
     </div>
   ) : null;
 }
@@ -225,7 +229,12 @@ function HallDoor({
             <div>{item.room}</div>
             <small>행정안전부 기준일 {date}</small>
             <Memo info={info} />
-            <Count info={info} refs={item.refs} weeks={item.weeks} />
+            <Count
+              name={name}
+              info={info}
+              refs={item.refs}
+              weeks={item.weeks}
+            />
           </>
         )}
       </div>
