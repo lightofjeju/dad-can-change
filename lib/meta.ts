@@ -78,9 +78,18 @@ export async function info(kind: string, id: string) {
 }
 export async function metadata(kind: string, id: string): Promise<Metadata> {
   const data = await info(kind, id);
+  // 검색 결과와 공유 카드에서 답이 먼저 보이게 한다. 숫자는 등록 기록 기준이다.
   const title =
-    data.title +
-    (kind === "home" ? " · 남자화장실 기저귀 교환대 찾기" : " | 아빠가 갈 곳");
+    kind === "home"
+      ? "아빠가 갈 곳 · 남자화장실 기저귀 교환대 찾기"
+      : (data.town
+          ? `${data.title} 기록 ${data.town.yes}곳 중 남자화장실 ${data.town.men}곳`
+          : data.place
+            ? `${data.title} 남자화장실에 기저귀 교환대가 있을까?`
+            : kind === "r"
+              ? `${data.title} 나들이 장소의 남자화장실 기저귀 교환대`
+              : `${data.title} AI 추천 장소의 남자화장실 교환대`) +
+        " | 아빠가 갈 곳";
   const url = origin() + data.path;
   return {
     title,
