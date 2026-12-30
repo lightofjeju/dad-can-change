@@ -1,0 +1,315 @@
+.scene {
+  --metal: linear-gradient(
+    90deg,
+    #6c7876,
+    #f9fffe 19%,
+    #c6d2ce 42%,
+    #7f908d 76%,
+    #bac6c2 95%,
+    #526260
+  );
+  position: relative;
+  isolation: isolate;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 32px;
+  aspect-ratio: 1.06;
+  container-type: inline-size;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  background: #e3e1d4;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    0 1px 0 #fff,
+    inset 0 0 0 1px #0001;
+}
+.scene:active {
+  cursor: grabbing;
+}
+.set,
+.tiles,
+.door,
+.inside,
+.shine,
+.base,
+.floor,
+.frame,
+.set span,
+.hinge,
+.plant {
+  position: absolute;
+  display: block;
+}
+.set,
+.tiles,
+.door,
+.inside,
+.shine {
+  inset: 0;
+}
+.tiles,
+.inside {
+  background-color: #eae8da;
+  background-image:
+    linear-gradient(90deg, #9c998d70 1px, #fff9 2px, transparent 3px),
+    linear-gradient(#a09b8f70 1px, #fff9 2px, transparent 3px),
+    linear-gradient(125deg, #fffdf1, transparent 52%, #cccbbc);
+  background-size:
+    12.5cqw 12.5cqw,
+    12.5cqw 12.5cqw,
+    100% 100%;
+  background-position: 3cqw -3cqw;
+}
+.base {
+  inset: 85% 0 10%;
+  background: linear-gradient(#a8a698, #dbdbcf 7%, #bdbdb0 16%, #a09f91);
+}
+.floor {
+  inset: 90% -50% -55%;
+  background: repeating-conic-gradient(#cccabc 0% 25%, #e5e0cf 0% 50%) center
+    top/26cqw 26cqw;
+  transform-origin: top;
+  transform: perspective(36cqw) rotateX(68deg);
+  box-shadow: inset 0 2cqw 4cqw #53433366;
+}
+.frame {
+  inset: 6.5% 23% 9%;
+  border: 2.1cqw solid #226360;
+  border-bottom: 0;
+  box-shadow:
+    inset 0 0 1.5cqw #0009,
+    0 -0.35cqw 0.15cqw #74a29a,
+    0.4cqw 0 0.12cqw #163b38,
+    1.3cqw 1cqw 1.6cqw #312b243d,
+    -0.2cqw 0 0.25cqw #173c3d;
+  border-radius: 0.65cqw 0.65cqw 0 0;
+  perspective: 150cqw;
+  overflow: hidden;
+  background: #123d3c;
+}
+.inside {
+  background-color: #e4efe8;
+  background-size:
+    9cqw 9cqw,
+    9cqw 9cqw,
+    100% 100%;
+  box-shadow:
+    inset 0 4cqw 7cqw #20363188,
+    inset 0 -4cqw 0 #999988;
+}
+.set .door {
+  transform-origin: left;
+  transition: transform 0.72s cubic-bezier(0.22, 0.73, 0.22, 1);
+  border: 0.45cqw solid #123b38;
+  background:
+    linear-gradient(102deg, #ffffff14, transparent 40%),
+    linear-gradient(135deg, #4caaa0, #268c83 46%, #14766f);
+  box-shadow:
+    inset 0.34cqw 0.4cqw 0.2cqw #ffffff56,
+    inset -0.5cqw -0.5cqw 0.35cqw #00383655,
+    2cqw 0 5cqw #0005;
+}
+.open .door {
+  transform: rotateY(98deg);
+}
+.set .sign {
+  top: 13%;
+  left: 30%;
+  width: 40%;
+  padding: 1.9cqw 0 1.5cqw;
+  border-radius: 1.9cqw;
+  background: linear-gradient(130deg, #fff, #eeeade);
+  font-size: 2.8cqw;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #173d48;
+  letter-spacing: -0.07em;
+  box-shadow:
+    0 0.5cqw #bbb9a9,
+    0.55cqw 1cqw 1cqw #05272266,
+    inset 0 0 0.24cqw #fff;
+}
+.sign svg {
+  width: 62%;
+  display: block;
+  margin: 0 auto 1cqw;
+}
+.hinge {
+  top: 11%;
+  left: -0.38cqw;
+  height: 8%;
+  width: 1.35cqw;
+  background: var(--metal);
+  box-shadow: 0.28cqw 0.2cqw 0.36cqw #0005;
+  border-radius: 0.3cqw;
+}
+.hinge.second {
+  top: 83%;
+}
+.handle {
+  top: 48%;
+  right: 6%;
+  width: 5cqw;
+  height: 11cqw;
+  border-radius: 0.85cqw;
+  background: var(--metal);
+  box-shadow:
+    0.4cqw 0.6cqw 0.54cqw #123b39a6,
+    0 0 0 0.2cqw #263636;
+}
+.handle i {
+  position: absolute;
+  right: 1.4cqw;
+  top: 2cqw;
+  width: 11cqw;
+  height: 2.45cqw;
+  border-radius: 1cqw;
+  background: linear-gradient(
+    #929e99,
+    #fff 18%,
+    #bccdc7 52%,
+    #495951 93%,
+    #d4ded8
+  );
+  box-shadow: 0.75cqw 1.25cqw 1cqw #01252280;
+}
+.handle:after {
+  content: "";
+  position: absolute;
+  bottom: 1.2cqw;
+  left: 1.55cqw;
+  width: 1.9cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #475855 39%, #1e2727 40% 60%, #687572 61%);
+  box-shadow: 0 0.15cqw #fff;
+}
+.vent {
+  bottom: 5%;
+  left: 18%;
+  width: 64%;
+  height: 10%;
+  background: repeating-linear-gradient(
+    #104d48 0 0.45cqw,
+    #398e86 0.6cqw 1.2cqw,
+    #70afa6 1.4cqw 1.6cqw
+  );
+  border: 0.64cqw solid #27756e;
+  box-shadow:
+    0 0.26cqw 0.24cqw #7eb5ac,
+    0 -0.25cqw 0.25cqw #225a52;
+}
+.shine {
+  background: linear-gradient(
+    147deg,
+    #fff2 0 15%,
+    transparent 15.6% 17%,
+    #fffcdb20 17.5% 27%,
+    transparent 28% 75%,
+    #142f4712 100%
+  );
+  pointer-events: none;
+}
+.plant {
+  width: 26%;
+  left: 1%;
+  bottom: 4%;
+}
+.station {
+  inset: 26% 12% 34%;
+  border-radius: 3cqw;
+  background: linear-gradient(110deg, #fff, #f5f1dc);
+  box-shadow:
+    0.5cqw 1cqw 1.5cqw #243a3c77,
+    inset 0 0 0 1cqw white,
+    inset 0 0 2cqw #806945;
+}
+.baby {
+  width: 42%;
+  left: 29%;
+  top: 19%;
+  color: #206863;
+}
+.shelf {
+  inset: 78% -4% -16%;
+  background: linear-gradient(#fff, #efe5ca);
+  border: 1.5cqw solid white;
+  border-radius: 2cqw;
+  transform: perspective(35cqw) rotateX(-90deg);
+  transform-origin: top;
+  box-shadow:
+    0 1.5cqw #c7bfa7,
+    0 3cqw 2cqw #0004,
+    inset 0 0 1cqw #332d2359;
+}
+.open .shelf {
+  transform: perspective(35cqw) rotateX(40deg);
+  transition: transform 0.6s 0.48s;
+}
+.shelf i {
+  display: block;
+  width: 14%;
+  margin: auto;
+  height: 100%;
+  background: linear-gradient(
+    #f1b441,
+    #b7690e 40%,
+    #414952 40% 70%,
+    #eda52d 70%
+  );
+}
+.set .prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  bottom: 24%;
+  right: 9%;
+  background: #ffcf54;
+  color: #142f47;
+  font-size: clamp(16px, 4cqw, 21px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  min-height: 52px;
+  padding: 0 1.15em;
+  border: 2px solid #142f47;
+  border-radius: 40px;
+  box-shadow:
+    0 4px 0 #142f47,
+    0 8px 16px #0c202632;
+  transition:
+    left 0.25s,
+    right 0.25s;
+}
+[data-arm="right"] .prompt {
+  right: auto;
+  left: 9%;
+}
+.open .prompt {
+  bottom: 6%;
+  background: #fffdf5;
+  font-size: 16px;
+  min-height: 48px;
+}
+.set .ticks {
+  display: flex;
+  gap: 1px;
+  padding: 0 5px 0 2px;
+}
+.ticks i {
+  width: 10px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 3px 3px 0 0;
+  transform: rotate(45deg);
+}
+.ticks i:first-child {
+  opacity: 0.35;
+}
+.ticks i:nth-child(2) {
+  opacity: 0.65;
+}
