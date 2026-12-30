@@ -1,0 +1,289 @@
+.wrap.town {
+  max-width: 880px;
+  padding-block: var(--s6) var(--s8);
+}
+.town time,
+.town h2 span {
+  white-space: nowrap;
+}
+.townIntro h1 {
+  font-size: var(--fs32);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.townIntro p,
+.townNearby p {
+  margin: var(--s2) 0 var(--s4);
+}
+.townIntro strong,
+.town h2 span {
+  color: var(--teal);
+}
+.town h2 {
+  font-size: var(--fs20);
+}
+.townStage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s8);
+}
+.townWall {
+  flex: 1 1 344px;
+  max-width: 480px;
+  margin-inline: auto;
+  background: #e3e1d4;
+  border-radius: 16px;
+  padding: var(--s4);
+  min-width: 0;
+}
+.townDoors {
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: var(--s1);
+  max-width: calc(var(--columns) * 80px);
+}
+.townDoors i {
+  width: 100%;
+}
+.townDoors i,
+.townLegend i {
+  position: relative;
+  display: block;
+  aspect-ratio: 3/4;
+  background: var(--paper);
+  border-radius: 16% 16% 0 0;
+  border: 1px solid var(--ink);
+  overflow: hidden;
+}
+.townDoors i::before,
+.townLegend i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: var(--teal);
+  box-shadow: inset 1px 1px 0 #ffffff40;
+}
+.townDoors i::after,
+.townLegend i::after {
+  content: "";
+  position: absolute;
+  right: 12%;
+  top: 48%;
+  width: max(2px, 22%);
+  aspect-ratio: 1;
+  background: var(--yellow);
+  border-radius: 50%;
+}
+/* 문짝을 접고, 안쪽 벽의 교환대를 펼쳐요. */
+.town .answered::before {
+  transform: scaleX(0.24) skewY(24deg);
+}
+.town .answered::after {
+  top: 36%;
+  width: 48%;
+  height: 24%;
+  border: 1px solid var(--ink);
+  border-radius: 24% 24% 0 0;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.town .unlisted {
+  border-style: dashed;
+}
+.town .unlisted::before {
+  background: var(--muted);
+}
+.town .unlisted::after {
+  border-radius: 0;
+  background: white;
+  width: 52%;
+  right: 24%;
+  height: 12%;
+}
+.knocked {
+  animation: townTap 160ms 2;
+}
+.townDoors .answered::before {
+  animation: townSwing 220ms var(--lag) backwards;
+}
+.townDoors .answered::after {
+  animation: townTray 260ms var(--lag) backwards;
+}
+@keyframes townTap {
+  50% {
+    box-shadow: inset 0 0 0 4px var(--yellow);
+  }
+}
+@keyframes townSwing {
+  from {
+    transform: none;
+  }
+}
+@keyframes townTray {
+  0% {
+    top: 48%;
+    width: max(2px, 22%);
+    height: auto;
+    border-radius: 50%;
+    box-shadow: none;
+    border: 0;
+  }
+  30% {
+    transform: scale(0);
+  }
+  60% {
+    transform: scaleY(0.15);
+  }
+}
+.townAnswer {
+  flex: 1 1 304px;
+  min-width: 0;
+}
+.townAnswer h2 {
+  text-wrap: balance;
+  margin-bottom: var(--s2);
+}
+.townKnock,
+.townLinks a:first-child {
+  background: var(--teal);
+  color: white;
+  border-radius: 12px;
+}
+.townButtons {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+.townKnock {
+  font-size: var(--fs18);
+  flex: 1;
+  min-height: 52px;
+}
+.town .townKnock:hover,
+.townLinks a:first-child:hover {
+  color: white;
+  background: var(--ink);
+}
+.townLegend {
+  display: flex;
+  gap: var(--s2) var(--s3);
+  flex-wrap: wrap;
+  margin-bottom: var(--s3);
+  font-size: var(--fs14);
+  font-weight: 700;
+}
+.townLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.townLegend i {
+  width: 16px;
+}
+.townActions > div,
+.townLinks {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+[data-arm="right"] :is(.townActions > div, .townLinks, .townButtons) {
+  flex-direction: row;
+}
+.townActions > div {
+  margin-top: var(--s2);
+}
+.townActions button {
+  font-size: var(--fs14);
+  gap: var(--s1);
+  color: var(--teal);
+  padding-inline: var(--s2);
+  border: 1px solid var(--muted);
+  border-radius: 12px;
+}
+.townRooms,
+.townNearby {
+  margin-top: var(--s6);
+  border-top: 2px solid var(--ink);
+  padding-top: var(--s4);
+}
+.townFilter,
+.townRooms li,
+.townNearby > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+}
+.townFilter label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 600;
+  margin-inline-start: auto;
+  font-size: var(--fs16);
+}
+.townFilter select {
+  font: inherit;
+  min-height: var(--tap);
+  min-width: 128px;
+  padding-inline: var(--s3);
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+}
+.townRooms ul {
+  margin: var(--s3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.townRooms summary {
+  color: var(--teal);
+  border-top: 1px solid var(--line);
+}
+.townRooms li,
+.townNearby > div {
+  border-top: 1px solid var(--line);
+  padding-block: var(--s4);
+}
+.townRooms li {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 160px;
+}
+.townRooms li > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.townRooms h3 {
+  font-size: var(--fs18);
+}
+.townRooms p {
+  margin: var(--s1) 0;
+}
+.townLinks {
+  flex: 1 1 256px;
+}
+.townLinks a {
+  gap: var(--s1);
+  white-space: nowrap;
+  padding-inline: var(--s3);
+  border: 1px solid var(--teal);
+  border-radius: 12px;
+  font-size: var(--fs16);
+}
+.townLinks a + a {
+  color: var(--teal);
+}
+.townNearby > div {
+  padding-block: var(--s1);
+  row-gap: 0;
+}
+.townNearby .link {
+  font-size: var(--fs18);
+}

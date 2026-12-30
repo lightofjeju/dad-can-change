@@ -1,6 +1,11 @@
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+import "./tokens.css";
 import "./global.css";
 import "./scene.css";
+import "./town.css";
+import "./knock.css";
+import "./phone.css";
+import { towns } from "@/lib/towns";
 import { Shell } from "./Shell";
 import { places, references, regions, lookup } from "@/lib/catalog";
 import { classify } from "@/lib/core";
@@ -52,6 +57,7 @@ export default async function Layout({
           unchecked={unchecked}
           questions={questions}
           regions={regions}
+          towns={towns.map((t) => t.name)}
         >
           {children}
         </Shell>

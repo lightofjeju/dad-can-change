@@ -358,6 +358,7 @@ export const source = (slug: string) =>
 export const mapUrl = (name: string) =>
   "https://map.naver.com/p/search/" + encodeURIComponent(name);
 export const pathFor = (name: string) => "/p/" + encodeURIComponent(name);
+export const townPath = (name: string) => "/t/" + encodeURIComponent(name);
 export const regionPath = (name: string) => "/r/" + encodeURIComponent(name);
 export function primary(rooms: Room[], name = "") {
   const kind = classify(rooms);

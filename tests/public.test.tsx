@@ -27,6 +27,8 @@ const { info, metadata } = await import("../lib/meta");
 const { GET: image } = await import("../app/image/[kind]/[slug]/route");
 const { GET: fact } = await import("../app/image/fact/route");
 const { shareImage } = await import("../app/ShareImage");
+const { default: sitemap } = await import("../app/sitemap");
+const { towns } = await import("../lib/towns");
 hooks.deregister();
 function html(element: React.ReactNode) {
   return renderToStaticMarkup(
@@ -64,7 +66,7 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
   );
   assert.ok(
     body.includes(
-      "AI가 추천한 나들이 장소 가운데 공중화장실 자료로 확인한 126곳, 그중 73곳은 남자화장실에 교환대 기록이 없어요. 문을 밀어 확인하세요.",
+      "AI가 추천한 나들이 장소 가운데 공중화장실 자료로 확인한 126곳, 그중 73곳은 남자화장실에 교환대 기록이 없어요. 문을 두드려 보세요.",
     ),
   );
   assert.ok(
@@ -82,7 +84,9 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
   ])
     assert.ok(body.includes(word), word);
   assert.doesNotMatch(body, /저장본|질문 14개 기준/);
-  assert.ok(body.includes("GenRank 4주 측정(2026-12-27까지)"));
+  assert.ok(
+    body.replace(/<\/?time>/g, "").includes("GenRank 4주 측정(2026-12-27까지)"),
+  );
   await png(await fact());
 });
 test("지역·질문의 저장본 복도와 공유 그림", async () => {
@@ -91,7 +95,7 @@ test("지역·질문의 저장본 복도와 공유 그림", async () => {
     ["q", "places-best-general"],
   ]) {
     const body = html(await Directory({ kind, slug }));
-    assert.match(body, /2026-12-31에 받은 자료/);
+    assert.match(body, /<time>2026-12-31<\/time>에 받은 자료/);
     assert.match(body, /\d+곳 중 0곳 열었어요/);
     assert.doesNotMatch(body, /class="memo"/);
     await png(await picture(kind, slug));
@@ -169,4 +173,57 @@ test("당일 변경된 화장실은 본문·메타·공유 PNG에 같이 반영"
   );
   assert.ok(actual.equals(expected));
   assert.equal(calls.mock.callCount(), 1);
+});
+test("동네별 첫 HTML과 공유 그림, 지역 복도에서 오는 길", async () => {
+  const names = ["제주특별자치도 서귀포시", "서울특별시 마포구"];
+  const pictures: Buffer[] = [];
+  for (const slug of names) {
+    const meta = await metadata("t", encodeURIComponent(slug));
+    assert.ok(meta.description?.includes(slug));
+    const path = "/t/" + encodeURIComponent(slug);
+    assert.ok(meta.alternates?.canonical?.toString().endsWith(path));
+    const body = html(await Directory({ kind: "t", slug }));
+    assert.ok(body.includes(slug));
+    assert.ok(body.includes("기준일"));
+    assert.ok(body.includes("AI에게 다시 물을 때"));
+    pictures.push(await png(await picture("t", slug)));
+  }
+  assert.ok(!pictures[0].equals(pictures[1]));
+  for (const slug of regions) {
+    const body = html(await Directory({ kind: "r", slug }));
+    assert.match(body, /href="\/t\//, slug);
+  }
+});
+test("홈의 동네 목록과 질문별 근거는 첫 HTML에서 확인할 수 있다", async () => {
+  const home = html(
+    await Destination({ place: lookup.get("전주 한옥마을")!, home: true }),
+  );
+  assert.ok(home.includes("두드려도 대답이 없는 동네"));
+  assert.ok(
+    home.includes("/t/" + encodeURIComponent("제주특별자치도 서귀포시")),
+  );
+  const question = html(
+    await Directory({ kind: "q", slug: "attractions-families-ko" }),
+  );
+  assert.equal(question.match(/<article>/g)?.length, 39);
+  assert.equal(question.match(/<article><details>/g)?.length, 39);
+  assert.match(question, /summary[^>]*>아직 확인하지 못한 곳/);
+});
+test("228개 동네의 제목과 설명, 공유 주소가 고유하고 사이트맵에 모두 실린다", async () => {
+  const paths = new Set(sitemap().map((e) => e.url));
+  const titles = new Set(),
+    descriptions = new Set(),
+    images = new Set();
+  for (const town of towns) {
+    const meta = await metadata("t", town.name);
+    const canonical = String(meta.alternates?.canonical);
+    assert.ok(paths.has(canonical), town.name);
+    titles.add(meta.title);
+    descriptions.add(meta.description);
+    images.add(JSON.stringify(meta.openGraph?.images));
+  }
+  assert.deepEqual(
+    [titles.size, descriptions.size, images.size],
+    [228, 228, 228],
+  );
 });

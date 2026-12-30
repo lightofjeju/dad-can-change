@@ -1,3 +1,4 @@
+import { Ask } from "../app/Ask";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -13,7 +14,7 @@ import {
   saved,
 } from "../lib/catalog";
 import { classify } from "../lib/core";
-import { Shell } from "../app/Shell";
+import { Shell, TownPicker } from "../app/Shell";
 import { Hall, Memo, Proof } from "../app/Doors";
 import { Visit, Start, Details, ShareFact } from "../app/Visit";
 
@@ -25,6 +26,10 @@ Object.assign(globalThis, {
   document: w.document,
   HTMLElement: w.HTMLElement,
   innerHeight: 844,
+  // 여기서는 기다림 없이 여는 설정을 쓴다. 노크 순서는 door.test.tsx에서 검사한다.
+  matchMedia: (query: string) => ({
+    matches: query === "(prefers-reduced-motion: reduce)",
+  }),
   location: w.location,
   requestAnimationFrame: (fn: () => void) => fn(),
 });
@@ -125,6 +130,7 @@ test("여자화장실만 기록된 장소의 대안, 전화, 복사, 공유", as
   fireEvent.click(ui.getByRole("button", { name: "공유" }));
   await ui.findByText(/주소를 복사했어요/);
   assert.match(clipboard, /\/p\//);
+  assert.match(clipboard, /대신 갈 곳 · 스마트에어돔 화장실/);
 });
 test("대릉원 쪽지와 벽 안내지, 첫 대안 이름과 이동 위치", () => {
   const ui = screen("대릉원");
@@ -134,15 +140,18 @@ test("대릉원 쪽지와 벽 안내지, 첫 대안 이름과 이동 위치", ()
     ui.container.querySelector(".paper")!.textContent!,
     /여자화장실에만\n기록이 있어요/,
   );
-  const link = ui.container.querySelector(".nearest a")!;
-  assert.equal(link.getAttribute("href"), "#alternatives");
+  const name = "숭혜전 소공원 화장실";
   assert.equal(
-    link.querySelector("strong")!.textContent,
-    "숭혜전 소공원 화장실",
+    ui.container.querySelector(".nearest strong")!.textContent,
+    name,
   );
-  assert.equal(
-    ui.container.querySelector("#alternatives + .alternative h3")!.textContent,
-    "숭혜전 소공원 화장실",
+  const link = ui.getByRole("link", { name: /대신 갈 곳.*길찾기/ });
+  assert.ok(decodeURIComponent(link.getAttribute("href")!).includes(name));
+  assert.equal(ui.container.querySelectorAll(".nearest").length, 1);
+  assert.ok(
+    !Array.from(ui.container.querySelectorAll(".alternative h3")).some(
+      (h) => h.textContent === name,
+    ),
   );
 });
 test("설치 기록도 대안도 없을 때 유아휴게실 검색", () => {
@@ -375,5 +384,45 @@ test("설치 위치를 모르는 경우와 오래된 기록을 문에 표시한�
   assert.equal(
     ui.container.querySelector(".paper")!.textContent,
     "교환대가 있다는 기록은 있지만 어느 화장실인지 적혀 있지 않아요",
+  );
+});
+test("동네 검색과 기억한 동네, 장소 이름을 넣은 AI 질문 복사", async () => {
+  localStorage.setItem("town", "서울특별시 마포구");
+  let copied = "";
+  Object.defineProperty(navigator, "clipboard", {
+    value: {
+      writeText: async (s: string) => {
+        copied = s;
+      },
+    },
+    configurable: true,
+  });
+  const ui = render(
+    <Shell
+      entries={[]}
+      regions={[]}
+      questions={[]}
+      towns={["강원특별자치도 강릉시", "서울특별시 마포구"]}
+    >
+      <TownPicker />
+      <Ask name="서울숲" place />
+    </Shell>,
+  );
+  fireEvent.click(ui.getByRole("button", { name: "AI 질문 복사" }));
+  await ui.findByText("복사했어요");
+  assert.equal(
+    copied,
+    "서울숲 근처에서 남자화장실에도 기저귀 교환대가 있는 곳만 골라 주고, 확인한 출처를 함께 알려 줘.",
+  );
+  fireEvent.click(ui.getByText("다른 동네 찾기"));
+  assert.equal(
+    ui.container.querySelector(".townRow")?.textContent,
+    "서울특별시 마포구",
+  );
+  fireEvent.click(ui.getByRole("button", { name: "장소" }));
+  fireEvent.change(ui.getByRole("searchbox"), { target: { value: "강릉" } });
+  assert.equal(
+    ui.container.querySelector(".townRow")?.getAttribute("href"),
+    "/t/" + encodeURIComponent("강원특별자치도 강릉시"),
   );
 });

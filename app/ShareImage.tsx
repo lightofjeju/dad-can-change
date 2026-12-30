@@ -1,3 +1,4 @@
+import type { Town } from "@/lib/towns";
 import national from "../data/national.json";
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
@@ -353,6 +354,102 @@ export async function groupImage(
       <div
         style={{ fontSize: 24, color: "#496275" }}
       >{`GenRank · ${weeks.join(", ")} 측정 주${partial ? ` · ${latest} 주${partial}` : ""}`}</div>
+    </div>,
+    await imageOptions(),
+  );
+}
+
+// 한 칸이 교환대 기록 한 건이다. 같은 색 경로를 합쳐 큰 동네도 SVG 노드 수를 일정하게 둔다.
+export async function townImage(town: Town) {
+  const { name, yes, men, women, unknown, earliest, latest } = town;
+  const columns = Math.max(1, Math.min(yes, Math.ceil(Math.sqrt(yes * 5))));
+  const rows = Math.max(1, Math.ceil(yes / columns));
+  const size = Math.floor(Math.min(88, 1080 / columns, 300 / (rows * 1.4)));
+  const panels: string[] = [],
+    edges: string[] = [],
+    knobs: string[] = [],
+    tables: string[] = [],
+    shadows: string[] = [];
+  for (let i = 0; i < yes; i++) {
+    const x = Math.round((1120 - columns * size) / 2 + (i % columns) * size);
+    const y = Math.round(
+      (320 - rows * size * 1.4) / 2 + Math.floor(i / columns) * size * 1.4,
+    );
+    const w = Math.round(size * 0.82),
+      h = Math.round(size * 1.28);
+    const open =
+      Math.floor(((i + 1) * men) / yes) > Math.floor((i * men) / yes);
+    const panel = `M${x} ${y}h${w}v${h}h-${w}Z`;
+    edges.push(panel);
+    if (open) {
+      shadows.push(panel);
+      panels.push(
+        `M${x} ${y}l${w * 0.27} ${h * 0.14}v${h * 0.72}L${x} ${y + h}Z`,
+      );
+      tables.push(
+        `M${x + w * 0.39} ${y + h * 0.31}h${w * 0.48}v${h * 0.3}h-${w * 0.48}ZM${x + w * 0.32} ${y + h * 0.65}h${w * 0.62}v${h * 0.1}h-${w * 0.62}Z`,
+      );
+    } else panels.push(panel);
+    knobs.push(
+      `M${x + w * (open ? 0.1 : 0.66)} ${y + h * 0.55}h${w * 0.17}v${h * 0.08}h-${w * 0.17}Z`,
+    );
+  }
+  return new ImageResponse(
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "space-around",
+        background: "#fffcf5",
+        color: "#142f47",
+        fontFamily: "Pretendard",
+        fontWeight: 700,
+        width: 1200,
+        height: 630,
+      }}
+    >
+      <div style={{ fontSize: 48 }}>{name + " · 아빠가 갈 곳"}</div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#eae8da",
+          width: 1200,
+          height: 320,
+        }}
+      >
+        {yes ? (
+          <svg width="1120" height="320" viewBox="0 0 1120 320">
+            {men > 0 && <path fill="#142f47" d={shadows.join("")} />}
+            <path fill="#268c83" d={panels.join("")} />
+            <path
+              fill="none"
+              stroke="#15534f"
+              strokeWidth={Math.max(1, size * 0.045)}
+              d={edges.join("")}
+            />
+            <path fill="#ffcf54" d={knobs.join("")} />
+            {men > 0 && <path fill="#fffcf5" d={tables.join("")} />}
+          </svg>
+        ) : (
+          <span style={{ fontSize: 44 }}>교환대 설치 기록이 없어요</span>
+        )}
+      </div>
+      <div
+        style={{
+          fontSize: 42,
+          color: "#00665f",
+          borderBottom: "7px solid #ffcf54",
+        }}
+      >{`교환대 기록 ${yes}곳 중 남자화장실은 ${men}곳`}</div>
+      <div
+        style={{ fontSize: 28 }}
+      >{`여자화장실에만 ${women}곳 · 위치 미기재 ${unknown}곳`}</div>
+      <div
+        style={{ fontSize: 23, color: "#496275" }}
+      >{`행정안전부 자료 기준일 ${earliest === latest ? latest : earliest + "~" + latest} · 방문 전 전화로 확인해 주세요.`}</div>
     </div>,
     await imageOptions(),
   );

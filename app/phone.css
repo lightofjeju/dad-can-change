@@ -1,0 +1,454 @@
+/* 태블릿과 가로 화면에서는 두 열과 복도 스크롤을 유지한다. */
+@media (min-width: 721px) {
+  [data-arm="right"] .hero {
+    grid-template-areas: "scene intro";
+    grid-template-columns: 51% 43%;
+  }
+  [data-arm="right"] .alternative .actions {
+    grid-area: 1/1;
+  }
+  [data-arm="right"] .alternative > div:first-child {
+    grid-area: 1/2;
+  }
+}
+@media (max-width: 1100px) {
+  .hall ul {
+    grid-auto-columns: 28%;
+  }
+}
+@media (max-width: 960px) {
+  .wrap {
+    width: 92%;
+  }
+  .hero {
+    grid-template-columns: 45% 51%;
+  }
+  .picker {
+    padding: var(--s3);
+    gap: var(--s2);
+  }
+  .picker strong {
+    font-size: var(--fs20);
+  }
+  .lead {
+    margin: var(--s4) 0 20px;
+  }
+  .arms {
+    margin: var(--s2) 0;
+    gap: var(--s3);
+  }
+  .arms button {
+    min-width: 78px;
+  }
+  .numbers,
+  .result {
+    column-gap: 4%;
+  }
+  .stats {
+    gap: 6%;
+  }
+}
+@media (max-width: 850px) {
+  .hall ul {
+    grid-auto-columns: 38%;
+  }
+}
+@media (min-width: 721px) and (max-width: 770px) {
+  .intro .proof summary {
+    letter-spacing: -0.05em;
+  }
+}
+/* 휴대폰은 한 열. 문을 열면 소개 대신 길찾기부터 보여 준다. */
+@media (max-width: 720px) {
+  .wrap {
+    width: calc(100% - 32px);
+    max-width: 490px;
+  }
+  .bar {
+    min-height: 56px;
+  }
+  .brand {
+    font-size: var(--fs20);
+    gap: var(--s1);
+  }
+  .brand svg {
+    width: 32px;
+  }
+  nav {
+    gap: var(--s1);
+  }
+  nav button {
+    font-size: var(--fs14);
+    gap: var(--s1);
+  }
+  nav button:first-child span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  nav button:last-child {
+    padding: 0 var(--s2);
+    border: none;
+  }
+  nav b {
+    min-width: 21px;
+    line-height: 21px;
+  }
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--s4) 0 var(--s2);
+  }
+  .intro {
+    align-self: stretch;
+  }
+  h1 {
+    font-size: var(--fs24);
+    letter-spacing: -0.055em;
+  }
+  .intro br {
+    display: none;
+  }
+  .lead {
+    font-size: var(--fs16);
+    line-height: 1.45;
+    margin: var(--s2) 0;
+    max-width: 365px;
+  }
+  .picker {
+    max-width: none;
+    padding: var(--s2) var(--s3);
+    border-radius: 14px;
+  }
+  .picker > svg {
+    width: 23px;
+  }
+  .picker small {
+    font-size: var(--fs14);
+  }
+  .picker strong {
+    font-size: var(--fs20);
+  }
+  .change {
+    font-size: var(--fs14);
+  }
+  .doorArea > .source {
+    font-size: var(--fs14);
+    margin: 0 0 0 var(--s1);
+  }
+  .hero .scene {
+    border-radius: 22px;
+    aspect-ratio: auto;
+    height: clamp(276px, 84vw, 388px);
+  }
+  .arms {
+    max-width: none;
+    margin: var(--s2) 0;
+  }
+  .arms > span {
+    font-size: var(--fs16);
+  }
+  .arms button {
+    min-width: 73px;
+    font-size: var(--fs16);
+  }
+  .result,
+  .numbers,
+  .alternative,
+  .citation,
+  .hit {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s2);
+  }
+  .result {
+    padding: var(--s3) 0 var(--s4);
+  }
+  .result h2 {
+    font-size: var(--fs20);
+  }
+  .actions > * {
+    padding: 0 var(--s3);
+    min-width: 112px;
+  }
+
+  .span {
+    margin-top: var(--s4);
+  }
+  .findings,
+  .directory {
+    padding: var(--s6) 0;
+  }
+  .numbers {
+    gap: var(--s6);
+  }
+  .stats {
+    margin: var(--s4) 0;
+    gap: 9%;
+  }
+  .stats > div {
+    font-size: var(--fs16);
+  }
+  .evidence {
+    padding: var(--s2) 0 20px;
+  }
+  summary {
+    font-size: var(--fs16);
+  }
+  footer .wrap {
+    align-items: start;
+    flex-direction: column;
+    padding: 28px 0;
+    gap: var(--s1);
+  }
+  footer button {
+    align-self: var(--edge);
+  }
+  .sheet {
+    padding: 0 var(--s4) var(--s4);
+  }
+  .hit,
+  .citation {
+    padding: var(--s3) 0;
+    gap: 0;
+  }
+  .citation > a:last-child {
+    align-self: var(--edge);
+  }
+  .tabs button {
+    font-size: var(--fs14);
+  }
+
+  .hero.active {
+    padding-top: 8px;
+  }
+  .active .intro > :not(.picker),
+  .active .doorArea > :is(.memo, .source) {
+    display: none;
+  }
+  .active .doorArea {
+    margin-top: 8px;
+  }
+  .active .scene {
+    height: clamp(264px, 80vw, 352px);
+  }
+  .hero .frame {
+    inset-inline: 21%;
+  }
+  .doorArea {
+    margin-top: 8px;
+  }
+  .memo {
+    margin: 8px 0;
+    font-size: var(--fs14);
+    padding: 12px 12px 0;
+  }
+  .intro .proof {
+    margin-bottom: 4px;
+  }
+  .intro .proof summary {
+    letter-spacing: -0.04em;
+  }
+  .resultLead {
+    order: -2;
+  }
+  .resultLead .primaryName {
+    font-size: var(--fs18);
+  }
+  .result .tools {
+    order: -1;
+    align-self: var(--edge);
+    width: min(100%, 400px);
+  }
+  .tools .actions > * {
+    font-size: var(--fs16);
+    gap: 4px;
+  }
+  .actions > * {
+    max-width: 100%;
+  }
+  .directory h1,
+  .townIntro h1 {
+    font-size: var(--fs24);
+  }
+  .hall ul {
+    grid-auto-columns: 66.6667%;
+  }
+  .hall .between {
+    gap: 8px;
+  }
+  .hall .between p {
+    font-size: var(--fs14);
+  }
+  .hall .between > div {
+    gap: 4px;
+  }
+  .directory .arms {
+    margin: 8px 0;
+  }
+  .dates {
+    padding: 4px 0;
+  }
+  .hit > a {
+    gap: 12px;
+  }
+  .tabs button {
+    padding: 0;
+    white-space: nowrap;
+  }
+  .tabs button:last-child {
+    flex: 1.4;
+  }
+  .neighborhood {
+    padding-block: 12px 16px;
+  }
+  .townPicker {
+    margin-bottom: 20px;
+  }
+  .townPicker button {
+    flex: 1 0 auto;
+  }
+  .townPicker a {
+    width: 100%;
+    justify-content: var(--edge);
+  }
+  .sourceLine {
+    gap: 8px;
+  }
+  .sourceLine a {
+    gap: 4px;
+  }
+  .townNearby .sourceLine {
+    width: 100%;
+  }
+  .wrap.town {
+    padding-block: 16px;
+  }
+  .townIntro h1 {
+    text-wrap: initial;
+  }
+  .townWall {
+    padding: 12px;
+  }
+  .townDoors {
+    max-width: min(100%, 360px, var(--columns) * 40px);
+  }
+  .ask {
+    padding-inline: 12px;
+  }
+  .hall .outcome .memo {
+    padding-inline: 4px;
+    margin-inline: 0;
+  }
+  .hall .outcome .sourceDate {
+    font-size: var(--fs14);
+    letter-spacing: -0.04em;
+  }
+  .nextRow .arms button {
+    min-width: 60px;
+    padding-inline: 8px;
+  }
+  .nextRow .next {
+    font-size: var(--fs14);
+    padding-inline: 16px;
+  }
+  .hero .set .prompt {
+    min-height: 44px;
+  }
+  .hero .sign svg {
+    max-width: 44px;
+  }
+}
+/* 플립처럼 폭이 좁을 때도 팔 선택과 다음 문은 한 줄에 둔다. */
+@media (max-width: 370px) {
+  .wrap {
+    width: calc(100% - 24px);
+  }
+  .nextRow .arms button {
+    padding-inline: 4px;
+    min-width: 56px;
+  }
+  .nextRow .next {
+    padding-inline: 12px;
+  }
+  .tools .actions > :not(:first-child) svg {
+    display: none;
+  }
+  .actions > * {
+    min-width: 0;
+  }
+  .sourceLine {
+    gap: 4px;
+    letter-spacing: -0.03em;
+  }
+  .memo > div {
+    gap: 4px;
+    letter-spacing: -0.03em;
+  }
+  .directory article details > div {
+    padding-inline: 4px;
+  }
+  .sheet {
+    padding-inline: 12px;
+  }
+  .hero .set .prompt {
+    gap: 4px;
+    padding-inline: 12px;
+  }
+  .hall .set .prompt {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .hall .set .sign svg {
+    max-width: 32px;
+  }
+  .hall .between button {
+    min-width: 44px;
+  }
+  .townWall {
+    padding: 8px;
+  }
+  .hero.active .scene {
+    height: 264px;
+  }
+  .hero.active .picker small {
+    display: none;
+  }
+}
+@media (max-width: 340px) {
+  .brand {
+    font-size: var(--fs16);
+  }
+  .nextRow .arms,
+  .nextRow {
+    gap: 4px;
+  }
+  .nextRow .next {
+    padding-inline: 8px;
+  }
+  .nextRow .arms button svg {
+    display: none;
+  }
+  .hero .frame {
+    inset-inline: 19%;
+  }
+  .hall .frame {
+    inset-inline: 12%;
+  }
+  .tabs button:last-child {
+    flex: 1.6;
+  }
+  .picker {
+    gap: 4px;
+  }
+  .memo b {
+    max-width: 100%;
+  }
+  .sourceLine a {
+    gap: 0;
+  }
+}

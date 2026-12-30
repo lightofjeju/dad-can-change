@@ -57,14 +57,11 @@ for (const width of [360, 390, 768, 1280])
       "한바탕국민체육센터",
     );
     if (width < 721) {
-      // 결과로 스크롤되는 중이라 두 위치를 같은 순간에 잰다.
-      const gap = await page.evaluate(
-        () =>
-          document.querySelector(".arms")!.getBoundingClientRect().top -
-          document.querySelector(".nextRow .next")!.getBoundingClientRect()
-            .bottom,
-      );
-      expect(gap).toBeGreaterThanOrEqual(12);
+      const arms = (await page.locator(".arms").boundingBox())!;
+      const next = (await page.locator(".nextRow .next").boundingBox())!;
+      expect(
+        Math.abs(arms.y + arms.height / 2 - next.y - next.height / 2),
+      ).toBeLessThan(2);
     }
     await expect(page.locator("#result .answerCount")).toContainText(
       "24편 중 남자화장실이나 교환대를 말한 답은 0편",

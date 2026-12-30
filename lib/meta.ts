@@ -1,6 +1,7 @@
+import { towns } from "./towns";
 import { notFound, permanentRedirect } from "next/navigation";
 import { lookup, places, regions, saved } from "./catalog";
-import { classify, labels, pathFor, regionPath } from "./core";
+import { classify, labels, townPath, pathFor, regionPath } from "./core";
 import { origin, inspect } from "./server";
 import type { Metadata } from "next";
 export type Params = { params: Promise<{ kind: string; slug: string }> };
@@ -47,6 +48,16 @@ export async function info(kind: string, id: string) {
           " AI가 답한 장소의 남자화장실 교환대와 측정 주를 확인하세요.",
         path: "/q/" + slug,
       };
+  }
+  if (kind === "t") {
+    const town = towns.find((t) => t.name === slug);
+    if (!town) notFound();
+    return {
+      town,
+      title: slug + " 기저귀 교환대",
+      description: `${slug}에서 교환대가 기록된 공중화장실 ${town.yes}곳 중 남자화장실 기록은 ${town.men}곳이에요. 자료 기준일 ${town.earliest === town.latest ? town.latest : town.earliest + "~" + town.latest} · 방문 전 전화로 확인해 주세요.`,
+      path: townPath(slug),
+    };
   }
   if (kind === "r" && regions.includes(slug))
     return {

@@ -16,6 +16,7 @@ import {
   pathFor,
   source,
   regionPath,
+  townPath,
   type Kind,
 } from "@/lib/core";
 export type Entry = {
@@ -26,10 +27,11 @@ export type Entry = {
   slug: string;
   week: string;
 };
-type Panel = "search" | "saved" | "questions" | "regions";
+type Panel = "towns" | "search" | "saved" | "questions" | "regions";
 type Trip = { name: string; kind: Kind; date: string };
 type RecordStatus = { kind: Kind; saved: boolean };
 type Settings = {
+  town: string;
   region: string;
   ready: boolean;
   arm: string;
@@ -49,6 +51,7 @@ function write(key: string, value: string) {
 }
 const tabs = {
   search: "장소",
+  towns: "동네",
   regions: "지역",
   questions: "질문",
   saved: "이번 주말",
@@ -112,14 +115,17 @@ export function Shell({
   unchecked = [],
   questions,
   regions,
+  towns = [],
   children,
 }: {
   entries: Entry[];
   unchecked?: { name: string; slug: string; week: string }[];
   questions: { text: string; slug: string; week: string }[];
   regions: string[];
+  towns?: string[];
   children: ReactNode;
 }) {
+  const [town, setTown] = useState("");
   const [region, remember] = useState(""),
     [ready, loaded] = useState(false);
   const [arm, set] = useState("left"),
@@ -135,6 +141,8 @@ export function Shell({
   const list = trips.filter((t) => t.date === saturday).map((t) => t.name);
   useEffect(() => {
     try {
+      const lastTown = localStorage.getItem("town");
+      if (lastTown && towns.includes(lastTown)) setTown(lastTown);
       remember(localStorage.getItem("region") || "");
       if (localStorage.getItem("arm") === "right") set("right");
       const data = JSON.parse(localStorage.getItem("weekend") || "[]");
@@ -201,6 +209,24 @@ export function Shell({
   const preferred = (a: string, b: string) =>
     Number(b === region) - Number(a === region);
   hits.sort((a, b) => preferred(a.region, b.region));
+  const matchedTowns = towns
+    .filter(
+      (name) =>
+        match(name) ||
+        match(name.replace(/특별자치도|특별시|광역시|특별자치시/g, "")),
+    )
+    .sort((a, b) => Number(b === town) - Number(a === town));
+  const townRow = (name: string) => (
+    <a
+      key={name}
+      className="row townRow"
+      href={townPath(name)}
+      onClick={() => write("town", name)}
+    >
+      <Icon name="pin" size={18} />
+      {name}
+    </a>
+  );
   const more =
     panel === "search" && query.trim()
       ? unchecked.filter((e) => match(e.name))
@@ -219,7 +245,9 @@ export function Shell({
             </small>
             {trip && (
               <>
-                <small>{trip.date} 토요일</small>
+                <small>
+                  <time>{trip.date}</time> 토요일
+                </small>
                 {record && record.kind !== trip.kind && (
                   <small>
                     <b>담은 뒤 기록이 바뀐 곳</b> · 담을 때는{" "}
@@ -227,11 +255,15 @@ export function Shell({
                   </small>
                 )}
                 <small>
-                  {!record
-                    ? "기록을 확인하고 있어요."
-                    : record.saved
-                      ? `${national.received}에 받은 자료예요.`
-                      : "오늘 다시 조회했어요."}
+                  {!record ? (
+                    "기록을 확인하고 있어요."
+                  ) : record.saved ? (
+                    <span className="savedDate">
+                      {national.received}에 받은 자료예요.
+                    </span>
+                  ) : (
+                    "오늘 다시 조회했어요."
+                  )}
                 </small>
               </>
             )}
@@ -265,8 +297,10 @@ export function Shell({
       });
   }
   return (
-    <Context.Provider value={{ region, ready, arm, setArm, list, save, show }}>
-      <div data-arm={arm}>
+    <Context.Provider
+      value={{ town, region, ready, arm, setArm, list, save, show }}
+    >
+      <div data-arm={arm} data-ready={ready}>
         <header>
           <div className="wrap bar">
             <a className="brand" href="/">
@@ -334,13 +368,25 @@ export function Shell({
                 <input
                   aria-label="검색"
                   type="search"
-                  placeholder={tabs[panel] + " 검색"}
+                  placeholder={
+                    panel === "search"
+                      ? "장소나 시군구 검색"
+                      : panel === "towns"
+                        ? "시군구 검색"
+                        : tabs[panel] + " 검색"
+                  }
                   value={query}
                   onChange={(e) => filter(e.target.value)}
                 />
               )}
             </div>
-            {panel === "regions" ? (
+            {panel === "towns" ? (
+              matchedTowns.length ? (
+                matchedTowns.map(townRow)
+              ) : (
+                <p>시군구 이름으로 다시 찾아보세요.</p>
+              )
+            ) : panel === "regions" ? (
               regions
                 .filter(match)
                 .sort(preferred)
@@ -382,8 +428,14 @@ export function Shell({
               </>
             ) : (
               <>
+                {query.trim()
+                  ? matchedTowns.map(townRow)
+                  : town
+                    ? townRow(town)
+                    : null}
                 {hits.map((e) => hit(e))}
-                {(!hits.length || more.length > 0) && (
+                {((!hits.length && !matchedTowns.length) ||
+                  more.length > 0) && (
                   <>
                     <h3>아직 확인하지 못한 곳</h3>
                     {more.map((e) => (
@@ -462,7 +514,7 @@ export function MiniDoor({ kind }: { kind: Kind }) {
       {kind === "men" ? (
         <path d="M15 26h15v4H15z" fill="#00665f" />
       ) : (
-        <text x="22.5" y="25" textAnchor="middle" fontSize="10" fill="#142f47">
+        <text x="22.5" y="25" textAnchor="middle" fontSize="14" fill="#142f47">
           {kind === "women" ? "여" : kind === "unknown" ? "?" : "–"}
         </text>
       )}
@@ -475,5 +527,22 @@ export function FindPlace() {
     <button className="link" onClick={() => show("search")}>
       장소 찾기
     </button>
+  );
+}
+
+export function TownPicker() {
+  const { town, show } = useContext(Context);
+  return (
+    <div className="townPicker">
+      {town && (
+        <a className="link" href={townPath(town)}>
+          {town}
+        </a>
+      )}
+      <button className="next" onClick={() => show("towns")}>
+        <Icon name="pin" size={20} />
+        {town ? "다른 동네 찾기" : "우리 동네 두드려 보기"}
+      </button>
+    </div>
   );
 }

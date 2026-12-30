@@ -1,0 +1,220 @@
+import { test, expect, type Page, devices } from "@playwright/test";
+import { writeFileSync } from "node:fs";
+import { townPath, pathFor } from "../lib/core";
+
+const screens = [
+  [320, 640],
+  [360, 721],
+  [390, 844],
+  [430, 932],
+  [768, 1024],
+  [1280, 900],
+] as const;
+
+async function measure(page: Page) {
+  return page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    const root = document.documentElement;
+    const shown = (el: Element) =>
+      el.getClientRects().length > 0 &&
+      getComputedStyle(el).visibility === "visible";
+    const controls = [
+      ...document.querySelectorAll(
+        "a[href],button,summary,input,select,textarea,[role=button]",
+      ),
+    ]
+      .filter(shown)
+      .map((el) => {
+        const { width, height } = el.getBoundingClientRect();
+        return {
+          target:
+            el.getAttribute("aria-label") ||
+            el.textContent?.trim().slice(0, 32),
+          width,
+          height,
+        };
+      });
+    const sizes = new Set<number>();
+    const splitDates: string[] = [];
+    const text = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = text.nextNode())) {
+      const el = node.parentElement;
+      if (
+        !el ||
+        !node.textContent?.trim() ||
+        !shown(el) ||
+        el.closest("script,style,.srOnly")
+      )
+        continue;
+      sizes.add(parseFloat(getComputedStyle(el).fontSize));
+      for (const match of node.textContent.matchAll(/\d{4}-\d\d-\d\d/g)) {
+        const range = new Range();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + 10);
+        if (new Set([...range.getClientRects()].map((r) => r.top)).size > 1)
+          splitDates.push(match[0]);
+      }
+    }
+    function box(selector: string) {
+      const el = document.querySelector(selector);
+      if (!el || !shown(el)) return null;
+      const { top, bottom, left, right } = el.getBoundingClientRect();
+      return {
+        top,
+        bottom,
+        left,
+        right,
+        inside:
+          top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth,
+      };
+    }
+    return {
+      width: innerWidth,
+      height: innerHeight,
+      documentHeight: root.scrollHeight,
+      scrollY,
+      overflow:
+        Math.max(root.scrollWidth, document.body.scrollWidth) -
+        root.clientWidth,
+      minTap: Math.min(...controls.map((c) => Math.min(c.width, c.height))),
+      smallTargets: controls.filter((c) => c.width < 44 || c.height < 44),
+      minFont: Math.min(...sizes),
+      fontSizes: [...sizes].sort((a, b) => a - b),
+      splitDates,
+      door: box(".hero .scene"),
+      result: box(".resultLead h2"),
+      name: box(".primaryName"),
+      directions: box(
+        ".tools .noAlternative a, .tools .actions > a:first-child",
+      ),
+    };
+  });
+}
+
+test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async ({ page }) => {
+  test.setTimeout(50000);
+  const report: Record<string, Awaited<ReturnType<typeof measure>>> = {};
+  async function record(state: string) {
+    const result = await measure(page);
+    const key = result.width + "x" + result.height + "/" + state;
+    report[key] = result;
+    expect.soft(result.overflow, key).toBe(0);
+    expect.soft(result.smallTargets, key).toEqual([]);
+    expect.soft(result.minFont, key).toBeGreaterThanOrEqual(14);
+    expect.soft(result.fontSizes.length, key).toBeLessThanOrEqual(6);
+    expect.soft(result.splitDates, key).toEqual([]);
+    if (state === "question")
+      expect.soft(result.documentHeight, key).toBeLessThan(6000);
+    if (state.startsWith("open-") && [360, 390].includes(result.width)) {
+      expect.soft(result.scrollY, key).toBe(0);
+      for (const field of ["door", "result", "name", "directions"] as const)
+        expect.soft(result[field]?.inside, key + " " + field).toBe(true);
+    }
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [path, state] of [
+    ["/", "home"],
+    [pathFor("서울숲"), "open-yes"],
+    [townPath("제주특별자치도 서귀포시"), "seogwipo"],
+    [townPath("서울특별시 마포구"), "mapo"],
+    ["/q/attractions-families-ko", "question"],
+  ]) {
+    await page.goto(path);
+    await page.locator('[data-ready="true"]').waitFor();
+    const town = state === "seogwipo" || state === "mapo";
+    if (town) {
+      for (const [width, height] of screens) {
+        await page.setViewportSize({ width, height });
+        await record(state + "-closed");
+      }
+      await page.locator(".townKnock").click();
+    }
+    for (const [width, height] of screens) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      if (state === "home" || state === "open-yes") {
+        if (state === "home") await record("home");
+        // 키 입력은 브라우저의 자동 가운데 정렬 없이 실제 버튼을 작동시킨다.
+        const door = page.locator(".hero .scene");
+        await door.evaluate((el) =>
+          (el as HTMLElement).focus({ preventScroll: true }),
+        );
+        await page.keyboard.press("Enter");
+        await expect(door).toHaveAttribute("aria-expanded", "true");
+        const action = page.locator(".tools .actions > a").first();
+        await expect(action).toHaveAttribute(
+          "aria-label",
+          state === "home" ? /대신 갈 곳.*길찾기/ : /서울숲.*길찾기/,
+        );
+        await record(state === "home" ? "open-no" : state);
+        await page.keyboard.press("Space");
+        await expect(door).toHaveAttribute("aria-expanded", "false");
+      } else {
+        if (town) {
+          await expect(page.locator(".townDoors .answered")).toHaveCount(
+            state === "mapo" ? 73 : 0,
+          );
+          await expect(page.locator(".townDoors > i")).toHaveCount(
+            state === "mapo" ? 103 : 96,
+          );
+          if (state === "seogwipo")
+            await expect(page.locator(".townAnswer h2")).toHaveText(
+              "96곳을 두드렸지만 대답한 남자화장실은 0곳",
+            );
+        }
+        await record(state);
+      }
+    }
+  }
+  writeFileSync("docs/phone.json", JSON.stringify(report, null, 2) + "\n");
+});
+
+for (const ms of [16, 33])
+  test("휴대폰을 두 번 두드려 열기 " + ms + "ms", async ({ browser }) => {
+    // 안드로이드 크롬처럼 띄운다. 컴퓨터에서는 센서를 듣지 않는다.
+    const context = await browser.newContext({
+      ...devices["Galaxy S9+"],
+      viewport: { width: 360, height: 721 },
+    });
+    const page = await context.newPage();
+    await page.goto("/");
+    await page.locator('[data-ready="true"]').waitFor();
+    await expect(page.locator(".knockHint")).toHaveCount(0);
+    const send = async (values: number[]) =>
+      page.evaluate(
+        ({ ms, values }) => {
+          for (const [i, z] of values.entries()) {
+            const event = new Event("devicemotion");
+            Object.defineProperties(event, {
+              timeStamp: { value: 1000 + i * ms },
+              acceleration: { value: { x: 0, y: 0, z } },
+            });
+            window.dispatchEvent(event);
+          }
+        },
+        { ms, values },
+      );
+    await expect
+      .poll(async () => {
+        await send([0]);
+        return page.locator(".knockHint").count();
+      })
+      .toBe(1);
+    const quiet = Array(8).fill(0);
+    await send([...quiet, 16, ...quiet, 16, ...quiet]);
+    await expect(page.locator(".scene")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(page.locator(".knockHint")).toHaveCount(0);
+    await send([...quiet, 16, ...quiet, 16, ...quiet]);
+    await expect(page.locator(".scene")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await context.close();
+  });

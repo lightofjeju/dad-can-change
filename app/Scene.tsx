@@ -1,21 +1,8 @@
 import { Icon } from "./icons";
 import { wall, type Kind } from "@/lib/core";
-function Plant({ id }: { id: string }) {
+function Plant() {
   return (
     <svg className="plant" viewBox="0 0 140 220" aria-hidden="true">
-      <defs>
-        <linearGradient id={"pot" + id}>
-          <stop stopColor="#fbad76" />
-          <stop offset=".4" stopColor="#d57547" />
-          <stop offset=".85" stopColor="#a6442c" />
-          <stop offset="1" stopColor="#773827" />
-        </linearGradient>
-        <linearGradient id={"leaf" + id} x2="1" y2=".3">
-          <stop stopColor="#93b552" />
-          <stop offset=".55" stopColor="#427545" />
-          <stop offset="1" stopColor="#214c36" />
-        </linearGradient>
-      </defs>
       <ellipse cx="77" cy="205" rx="61" ry="8" fill="#55351c" opacity=".24" />
       {[
         [-45, 94],
@@ -39,7 +26,7 @@ function Plant({ id }: { id: string }) {
           />
           <path
             d="M1-28Q-31-56 4-109Q33-52 1-28"
-            fill={"url(#leaf" + id + ")"}
+            fill={angle < 0 ? "#527f45" : "#367049"}
           />
           <path
             d="M0-28Q-4-56 4-103"
@@ -49,18 +36,8 @@ function Plant({ id }: { id: string }) {
           />
         </g>
       ))}
-      <path
-        d="M25 140H107L97 198Q68 214 35 198Z"
-        fill={"url(#pot" + id + ")"}
-      />
-      <rect
-        x="21"
-        y="133"
-        width="90"
-        height="16"
-        rx="5"
-        fill={"url(#pot" + id + ")"}
-      />
+      <path d="M25 140H107L97 198Q68 214 35 198Z" fill="#bf6037" />
+      <rect x="21" y="133" width="90" height="16" rx="5" fill="#bf6037" />
       <path d="M27 149h78" stroke="#88391f" opacity=".5" strokeWidth="4" />
     </svg>
   );
@@ -87,12 +64,10 @@ function Sign() {
 }
 export function Scene({
   open,
-  id,
   kind,
   drag,
   year,
 }: {
-  id: string;
   open: boolean;
   kind: Kind;
   drag: number;
@@ -106,7 +81,7 @@ export function Scene({
       <span className="frame">
         <span className="inside">
           <span className="roomName">
-            {kind === "men" ? wall.men : "남자화장실"}
+            {kind === "men" ? "기저귀 교환대" : "남자화장실"}
             {year && <b>{year}년 기록</b>}
           </span>
           {kind === "men" ? (
@@ -161,10 +136,12 @@ export function Scene({
         </span>
       </span>
       <span className="shine" />
-      <Plant id={id} />
+      <Plant />
       <span className="prompt">
         <Icon name={open ? "again" : "hand"} size={24} />
-        <span className="promptText">{open ? "문 닫기" : "밀어서 열기"}</span>
+        <span className="promptText">
+          {open ? "문 닫기" : "두드리거나 밀기"}
+        </span>
         {!open && (
           <span className="ticks">
             <i />

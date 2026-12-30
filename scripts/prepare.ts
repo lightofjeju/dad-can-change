@@ -1,4 +1,5 @@
 import { aliases } from "../lib/names";
+import { buildTowns } from "./towns";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -40,6 +41,7 @@ const saved = rows.map(([s, w, x]) => {
   return summarize(x, aliases);
 });
 const raw: Raw[] = load("toilets");
+const towns = buildTowns(raw);
 const all = new Map(raw.map((t) => [t.MNG_NO, room(t)]));
 const places = map.places.map(({ ids, ...p }) => ({
   ...p,
@@ -91,6 +93,7 @@ for (const r of all.values()) {
 }
 for (const area of districts) areas[area] = mergeRooms(areas[area]);
 const installed = raw.filter((t) => t.DIAP_EXCHCON_EN === "Y");
+save("towns", towns);
 save("places", places);
 save("questions", saved);
 save("areas", areas);

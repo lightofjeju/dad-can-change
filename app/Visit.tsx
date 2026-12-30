@@ -1,8 +1,9 @@
 "use client";
-import { useState, useContext, useRef, type ReactNode } from "react";
+import { useState, useContext, type ReactNode } from "react";
+import { Ask, type AnswerStats } from "./Ask";
 import { Context, Arms } from "./Shell";
 import { Icon } from "./icons";
-import { Proof, Count, Door, Memo, reduce } from "./Doors";
+import { Proof, Count, Door, Memo } from "./Doors";
 import { PlaceSource } from "./PlaceSource";
 import { oldRecord } from "@/lib/measurement";
 import { calendar } from "@/lib/calendar";
@@ -21,11 +22,13 @@ import {
 
 export function Directions({
   room: r,
+  alternative = false,
   place = r.placeName ?? "",
   children,
 }: {
   room: Room;
   place?: string;
+  alternative?: boolean;
   children?: ReactNode;
 }) {
   const normalize = (s: string) => s.toLowerCase().replace(/\s/g, "");
@@ -35,13 +38,13 @@ export function Directions({
   return (
     <div className="actions">
       <a
-        aria-label={target + " 길찾기"}
+        aria-label={(alternative ? "대신 갈 곳 · " : "") + target + " 길찾기"}
         href={mapUrl(target)}
         target="_blank"
         rel="noreferrer"
       >
         <Icon name="map" />
-        길찾기
+        {alternative ? "대신 갈 곳 길찾기" : "길찾기"}
       </a>
       {r.phone ? (
         <a aria-label={target + " 전화 확인"} href={"tel:" + r.phone}>
@@ -81,7 +84,10 @@ export function Details({
           : labels[r.kind]}
       </p>
       <small>
-        행정안전부 기준일 {r.date} · {r.agency}{" "}
+        <span className="recordDate">
+          행정안전부 기준일 <time>{r.date}</time> ·{" "}
+        </span>
+        {r.agency}{" "}
         <span className="phone">{r.phone || "표시할 번호가 없어요"}</span>
       </small>
       {old && (
@@ -135,17 +141,28 @@ export type DestinationData = {
   next: string;
   notice: string;
 };
+export function DatedText({ text }: { text: string }) {
+  return (
+    <span>
+      {text
+        .split(/(\d{4}-\d{2}-\d{2})/)
+        .map((part, i) => (i % 2 ? <time key={i}>{part}</time> : part))}
+    </span>
+  );
+}
 export function Start({
   initial,
   choices,
   lead,
   proof,
+  stats,
   children,
   weeks,
 }: {
   initial: DestinationData;
   choices?: DestinationData[];
   proof?: Citation[];
+  stats?: AnswerStats;
   children?: ReactNode;
   weeks?: number;
   lead?: string;
@@ -155,10 +172,17 @@ export function Start({
   const { place: p, refs, notice } = current;
   return (
     <div className={choices && !ready ? "pendingHome" : undefined}>
-      <Visit key={p.name} {...current} lead={lead} proof={proof} weeks={weeks}>
+      <Visit
+        stats={stats}
+        key={p.name}
+        {...current}
+        lead={lead}
+        proof={proof}
+        weeks={weeks}
+      >
         {children}
         <div className="wrap evidence">
-          <details open={!choices}>
+          <details className="allEvidence" open={!choices}>
             <summary>
               {p.name} · 화장실 {p.rooms.length}곳의 기록
             </summary>
@@ -187,7 +211,7 @@ export function Start({
             )}
           </details>
           <p className="notice">
-            {notice}
+            <DatedText text={notice} />
             {choices && (
               <a className="link" href={pathFor(p.name)}>
                 {p.name} 상세 보기
@@ -207,6 +231,7 @@ export function Visit({
   lead,
   refs = [],
   proof,
+  stats,
   weeks,
   children,
 }: {
@@ -217,12 +242,13 @@ export function Visit({
   lead?: string;
   refs?: Citation[];
   proof?: Citation[];
+  stats?: AnswerStats;
   weeks?: number;
   children: ReactNode;
 }) {
   const r = primary(p.rooms, p.name);
   const records = p.rooms.filter((o) => o.kind === "men" && o.id !== r.id);
-  const first = other[0];
+  const first = r.kind === "men" ? undefined : other[0];
   const basis = (o: Room) =>
     [
       "같은 도로",
@@ -233,8 +259,6 @@ export function Visit({
   const [open, setOpen] = useState(false),
     [message, say] = useState(""),
     [manual, text] = useState("");
-  const result = useRef<HTMLDivElement>(null);
-  const area = useRef<HTMLDivElement>(null);
   const saved = list.includes(p.name);
   function toggle() {
     if (open) {
@@ -243,22 +267,7 @@ export function Visit({
       return;
     }
     setOpen(true);
-    requestAnimationFrame(() => {
-      const el = result.current;
-      if (el && el.getBoundingClientRect().top > innerHeight - 380)
-        window.scrollTo({
-          // 결과를 끌어올려도 열린 문 안의 안내지는 남겨 둔다.
-          top:
-            scrollY +
-            Math.min(
-              el.getBoundingClientRect().top -
-                Math.min(300, innerHeight * 0.37),
-              (area.current?.querySelector(".scene")?.getBoundingClientRect()
-                .top ?? 0) - 8,
-            ),
-          behavior: reduce() ? "instant" : "smooth",
-        });
-    });
+    text("");
   }
   async function copy(value: string, notice: string) {
     try {
@@ -279,6 +288,15 @@ export function Visit({
       r.name,
       r.address,
       "행정안전부 기준일 " + r.date,
+      ...(first
+        ? [
+            "",
+            "대신 갈 곳 · " + first.name,
+            first.address,
+            "남자화장실 교환대 기록 · " + first.date,
+          ]
+        : []),
+      "가기 전에 전화로 확인해 보세요.",
     ].join("\n");
     if (navigator.share)
       try {
@@ -324,7 +342,7 @@ export function Visit({
             </span>
           </button>
         </div>
-        <div className="doorArea" ref={area}>
+        <div className="doorArea">
           <Memo info={referral} />
           <Door
             date={r.date}
@@ -334,23 +352,115 @@ export function Visit({
             toggle={toggle}
           />
           <div className="nextRow">
+            <Arms />
             <a className="next" href={next}>
               다음 문
             </a>
           </div>
         </div>
-        <Arms />
       </section>
-      <span className="srOnly" role="status">
+      <span className="srOnly" role="status" aria-live="polite">
         {open ? p.name + ", " + labels[r.kind] : ""}
       </span>
-      <div id="result" ref={result} className="wrap">
+      <div id="result" className="wrap">
         {open && (
           <section className="result">
-            <div>
+            <div className="resultLead">
               <h2>{labels[r.kind]}</h2>
               <h3 className="primaryName">{r.name}</h3>
+              <small>
+                행정안전부 기준일 <time>{r.date}</time>
+              </small>
+            </div>
+            <div className="tools">
+              {r.kind !== "men" && first && (
+                <div className="nearest">
+                  <span>대신 갈 곳 · {basis(first)}</span>
+                  <strong>{first.name}</strong>
+                </div>
+              )}
+              {r.kind !== "men" && !first && (
+                <div className="noAlternative">
+                  <p>
+                    이 지역에서 대신 갈 만한 남자화장실은 기록으로 확인하지
+                    못했어요.
+                  </p>
+                  <a className="next" href={mapUrl(p.region + " 유아휴게실")}>
+                    유아휴게실 길찾기
+                  </a>
+                </div>
+              )}
+              <Directions
+                room={first ?? r}
+                alternative={!!first}
+                place={first ? first.placeName : p.name}
+              >
+                {first && (
+                  <div className="nearDetail">
+                    <Details room={first} summary />
+                  </div>
+                )}
+                <button onClick={share}>
+                  <Icon name="share" />
+                  공유
+                </button>
+                <button
+                  className={saved ? "calendarReady" : undefined}
+                  onClick={download}
+                >
+                  <Icon name="calendar" />
+                  {saved ? "토요일 달력 받기" : "토요일 달력"}
+                </button>
+                <button
+                  className="save"
+                  aria-pressed={saved}
+                  onClick={() => save(p.name, r.kind)}
+                >
+                  <Icon name={saved ? "check" : "bookmark"} />
+                  {saved ? "담았어요" : "이번 주말에 담기"}
+                </button>
+                {r.kind !== "men" && (
+                  <>
+                    <button
+                      onClick={() =>
+                        copy(
+                          "안녕하세요. " +
+                            r.name +
+                            "에 아빠도 쓸 수 있는 기저귀 교환대가 있는지, 있다면 어디에 있는지 알려 주세요. 아직 없다면 남자화장실이나 공용 공간에 설치를 부탁드립니다. 감사합니다.",
+                          "관리기관에 보낼 문구를 복사했어요.",
+                        )
+                      }
+                    >
+                      <Icon name="copy" />
+                      관리기관에 보낼 문구 복사
+                    </button>
+                    <button onClick={() => show("search")}>
+                      다른 장소 찾기
+                    </button>
+                  </>
+                )}
+              </Directions>
+              {message && <p role="status">{message}</p>}
+              {manual && (
+                <textarea
+                  readOnly
+                  aria-label="복사할 내용"
+                  value={manual}
+                  onFocus={(e) => e.target.select()}
+                />
+              )}
+            </div>
+            <div className="recordBody">
+              <h3 className="recordHeading">
+                {r.kind === "men"
+                  ? "주소와 이용 정보"
+                  : p.name + " 화장실 정보"}
+              </h3>
               <Details room={r} summary />
+              {r.kind !== "men" && first && (
+                <Directions room={r} place={p.name} />
+              )}
+
               {records.length > 0 && (
                 <div className="recordNames">
                   <b>
@@ -383,91 +493,28 @@ export function Visit({
                 </p>
               )}
             </div>
-            <div className="tools">
-              {r.kind !== "men" && first && (
-                <p className="nearest">
-                  <a href="#alternatives">
-                    {basis(first)}에 교환대 기록이 있는 남자화장실
-                    <strong>{first.name}</strong>
-                  </a>
-                </p>
-              )}
-              <Directions room={r} place={p.name}>
-                <button onClick={share}>
-                  <Icon name="share" />
-                  공유
-                </button>
-                <button
-                  className="save"
-                  aria-pressed={saved}
-                  onClick={() => save(p.name, r.kind)}
-                >
-                  <Icon name={saved ? "check" : "bookmark"} />
-                  {saved ? "담았어요" : "이번 주말에 담기"}
-                </button>
-                <button
-                  className={saved ? "calendarReady" : undefined}
-                  onClick={download}
-                >
-                  <Icon name="calendar" />
-                  {saved ? "토요일 달력 받기" : "토요일 달력"}
-                </button>
-                {r.kind !== "men" && (
-                  <>
-                    <button
-                      onClick={() =>
-                        copy(
-                          "안녕하세요. " +
-                            r.name +
-                            "에 아빠도 쓸 수 있는 기저귀 교환대가 있는지, 있다면 어디에 있는지 알려 주세요. 아직 없다면 남자화장실이나 공용 공간에 설치를 부탁드립니다. 감사합니다.",
-                          "관리기관에 보낼 문구를 복사했어요.",
-                        )
-                      }
-                    >
-                      <Icon name="copy" />
-                      관리기관에 보낼 문구 복사
-                    </button>
-                    <button onClick={() => show("search")}>
-                      다른 장소 찾기
-                    </button>
-                  </>
-                )}
-              </Directions>
-              {message && <p role="status">{message}</p>}
-              {manual && (
-                <textarea
-                  readOnly
-                  value={manual}
-                  onFocus={(e) => e.target.select()}
-                />
-              )}
-            </div>
-            {r.kind !== "men" && (
-              <div className="span">
-                <h2 id="alternatives">
-                  같은 지역에서 갈 수 있는 곳{" "}
-                  <small>좌표가 없어 거리는 알 수 없어요.</small>
-                </h2>
-                {other.length ? (
-                  other.map((o) => (
-                    <div className="alternative" key={o.id}>
-                      <div>
-                        <b>{basis(o)}</b>
-                        <Details room={o} />
-                      </div>
-                      <Directions room={o} />
+            {r.kind !== "men" && other.length > 1 && (
+              <details className="span">
+                <summary>
+                  이 지역의 다른 남자화장실 {other.length - 1}곳
+                </summary>
+                <small>
+                  교환대 기록이 있어요. 거리는 지도에서 확인해 주세요.
+                </small>
+                {other.slice(1).map((o) => (
+                  <div className="alternative" key={o.id}>
+                    <div>
+                      <b>{basis(o)}</b>
+                      <Details room={o} />
                     </div>
-                  ))
-                ) : (
-                  <p>
-                    이 지역은 남자화장실에 교환대가 있다고 확인된 대안이 없어요.{" "}
-                    <a className="link" href={mapUrl(p.region + " 유아휴게실")}>
-                      지도에서 유아휴게실 찾기
-                    </a>
-                  </p>
-                )}
-              </div>
+                    <Directions room={o} />
+                  </div>
+                ))}
+              </details>
             )}
+            <div className="span">
+              <Ask name={p.name} stats={stats} place />
+            </div>
             {p.rooms.length > 1 && (
               <details className="span">
                 <summary>이 장소의 다른 화장실 {p.rooms.length - 1}곳</summary>
