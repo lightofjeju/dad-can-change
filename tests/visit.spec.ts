@@ -20,19 +20,22 @@ for (const width of [360, 390, 768, 1280])
       path: test.info().outputPath("view" + width + ".png"),
     });
     await expect(page.locator(".lead")).toContainText(
-      "126곳, 그중 73곳은 남자화장실에 교환대 기록이 없어요",
+      "126곳 중 73곳은 남자화장실에 교환대 기록이 없어요",
     );
-    await expect(page.locator(".doorArea .sourceDate")).toContainText(
+    await expect(page.locator(".intro .memoOrigin .source")).toContainText(
       "GenRank",
     );
-    await expect(page.locator(".fresh h2")).toContainText("새 문 12개");
+    await expect(page.locator(".fresh h2")).toContainText(
+      "AI가 새로 추천한 곳 12곳",
+    );
     await expect(page.locator(".fresh .mini")).toHaveCount(12);
-    const proof = page.locator(".intro summary");
+    const proof = page.locator(".findings .proof summary");
     await expect(proof).toHaveText(
       "GenRank 4주 측정(2026-12-27까지) · 근거 질문 보기",
     );
-    const date = await proof.locator("small").boundingBox();
-    const link = await proof.locator("span").boundingBox();
+    const origin = page.locator(".intro .memoOrigin");
+    const date = await origin.locator(".source").boundingBox();
+    const link = await origin.locator("small").boundingBox();
     expect(date!.x + date!.width).toBeLessThanOrEqual(link!.x);
     const ticks = await page.locator(".ticks").boundingBox(),
       label = await page.locator(".promptText").boundingBox();
@@ -64,7 +67,7 @@ for (const width of [360, 390, 768, 1280])
       ).toBeLessThan(2);
     }
     await expect(page.locator("#result .answerCount")).toContainText(
-      "24편 중 남자화장실이나 교환대를 말한 답은 0편",
+      "화장실을 따로 묻지 않은 나들이 질문에 이곳을 추천한 답 24편 중 남자화장실을 말한 답은 0편",
     );
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
     const map = await page
@@ -72,10 +75,16 @@ for (const width of [360, 390, 768, 1280])
       .first()
       .boundingBox();
     const share = await page
-      .locator("#result .tools button")
+      .locator("#result .originalTools button")
       .first()
       .boundingBox();
     expect(map!.width).toBeGreaterThan(share!.width * 2);
+    await expect(page.getByText("근거 질문 보기", { exact: true })).toHaveCount(
+      1,
+    );
+    await expect(page.getByText("다른 장소 찾기", { exact: true })).toHaveCount(
+      1,
+    );
     await page.waitForTimeout(1200);
     await expect(page.locator(".door")).toHaveCSS("visibility", "hidden");
     await page.screenshot({

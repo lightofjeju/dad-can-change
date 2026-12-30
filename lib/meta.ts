@@ -2,7 +2,9 @@ import { towns } from "./towns";
 import { notFound, permanentRedirect } from "next/navigation";
 import { lookup, places, regions, saved } from "./catalog";
 import { classify, labels, townPath, pathFor, regionPath } from "./core";
-import { origin, inspect } from "./server";
+import { answerFact, measuredRows } from "./measurement";
+import { aggregate } from "./core";
+import { origin, inspect, edition } from "./server";
 import type { Metadata } from "next";
 export type Params = { params: Promise<{ kind: string; slug: string }> };
 export async function info(kind: string, id: string) {
@@ -12,13 +14,16 @@ export async function info(kind: string, id: string) {
   } catch {
     notFound();
   }
-  if (kind === "home" && slug === "main")
+  if (kind === "home" && slug === "main") {
+    const refs = measuredRows((await edition()).value);
     return {
       title: "아빠가 갈 곳",
       description:
-        "AI가 추천한 나들이 장소에서 아빠도 기저귀를 갈 수 있는지 남자화장실 문을 열어 보세요.",
+        answerFact({ refs, ...aggregate(refs) }) +
+        "이에요. 나들이 장소의 남자화장실 교환대 기록을 확인하세요.",
       path: "/",
     };
+  }
   if (kind === "p") {
     const p = lookup.get(slug);
     if (p && p.name !== slug) permanentRedirect(pathFor(p.name));

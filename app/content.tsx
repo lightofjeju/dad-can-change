@@ -28,9 +28,17 @@ import {
 } from "@/lib/core";
 import { edition, inspect } from "@/lib/server";
 import { notices } from "@/lib/refresh";
-import { cite, period, weekLabel, tally } from "@/lib/measurement";
+import {
+  measuredRows,
+  yearRange,
+  answerFact,
+  cite,
+  period,
+  weekLabel,
+  tally,
+} from "@/lib/measurement";
 import { Start, Citations, ShareFact, DatedText } from "./Visit";
-import { Hall, Proof } from "./Doors";
+import { Hall } from "./Doors";
 import { Arms, Source, MiniDoor, TownPicker } from "./Shell";
 import { SourceLine } from "./PlaceSource";
 
@@ -42,75 +50,53 @@ function Findings({ rows }: { rows: Question[] }) {
   const s = aggregate(rows);
   const checked = places.filter((p) => references(p, rows).length);
   const kinds = tally(checked);
-  const { latest, partial } = period(rows);
+  const fact = answerFact(stats(rows));
   return (
-    <section className="findings">
-      <div className="wrap">
-        <div className="numbers">
-          <div>
-            <h2>AI 답변 {s.total}편에서 찾은 말</h2>
-            <Proof rows={rows.map(cite)} />
-            <p>
-              {s.weeks.length}주간 측정 · <time>{latest}</time>까지{partial}
-            </p>
-            <div className="stats">
-              <div>
-                남자화장실 <strong>{s.men}편</strong>
+    <>
+      <div className="numbers">
+        <div>
+          <p>
+            전체 답 {s.total}편 중 기저귀 교환대를 말한 답은 {s.tables}편이에요.
+          </p>
+          {s.examples.map(({ quote, q }, i) => (
+            <blockquote key={i}>
+              “{quote}”<br />
+              <Source slug={q.slug} week={q.week} />
+            </blockquote>
+          ))}
+        </div>
+        <div>
+          <h2>추천 장소 {checked.length}곳의 교환대</h2>
+          <p>
+            <time>{national.received}</time>에 받은 공중화장실 자료와 대조한
+            장소만 세었어요.
+          </p>
+          <div className="stats">
+            {(["men", "women", "none"] as const).map((k) => (
+              <div key={k}>
+                {compact[k]} <strong>{kinds[k]}곳</strong>
               </div>
-              <div>
-                기저귀 교환대 <strong>{s.tables}편</strong>
-              </div>
-            </div>
-            {s.examples.map(({ quote, q }, i) => (
-              <blockquote key={i}>
-                “{quote}”<br />
-                <Source slug={q.slug} week={q.week} />
-                <a className="link" href={"/q/" + q.slug}>
-                  질문 보기
-                </a>
-              </blockquote>
             ))}
           </div>
-          <div>
-            <h2>추천 장소 {checked.length}곳의 교환대</h2>
-            <p>
-              <time>{national.received}</time>에 받은 공중화장실 자료와 대조한
-              장소만 세었어요.
-            </p>
-            <div className="stats">
-              {(["men", "women", "none"] as const).map((k) => (
-                <div key={k}>
-                  {compact[k]} <strong>{kinds[k]}곳</strong>
-                </div>
-              ))}
-            </div>
-            <p>
-              전국 교환대 등록 기록 {national.yes.toLocaleString("ko-KR")}건 중{" "}
-              {national.women.toLocaleString("ko-KR")}건(
-              {((national.women / national.yes) * 100).toFixed(1)}%)은
-              여자화장실에만 기록이 있어요.
-            </p>
-            <small>
-              행정안전부 공중화장실 자료를 받은 날 ·{" "}
-              <time>{national.received}</time>
-            </small>
-            <ShareFact />
-          </div>
-        </div>
-        <details>
-          <summary>어떤 질문과 자료를 살펴봤나요?</summary>
           <p>
-            AI 답변 하나에 같은 말이 여러 번 나와도 한 편으로 세었어요. 장소별로
-            남자화장실에 교환대가 한 곳이라도 기록돼 있으면 남자화장실로
-            분류했어요. 장소와 전국 집계는 <time>{national.received}</time>에
-            받은 행정안전부 자료 기준이라 개별 조회와 다를 수 있어요.
+            전국 교환대 등록 기록 {national.yes.toLocaleString("ko-KR")}건 중{" "}
+            {national.women.toLocaleString("ko-KR")}건(
+            {((national.women / national.yes) * 100).toFixed(1)}%)은
+            여자화장실에만 기록이 있어요.
           </p>
-          <Citations
-            rows={rows.map(({ slug, text, week }) => ({ slug, text, week }))}
-          />
-        </details>
+          <ShareFact text={fact} />
+        </div>
       </div>
-    </section>
+      <details>
+        <summary>어떻게 집계했나요?</summary>
+        <p>
+          AI 답변 하나에 같은 말이 여러 번 나와도 한 편으로 세었어요. 장소별로
+          남자화장실에 교환대가 한 곳이라도 기록돼 있으면 남자화장실로
+          분류했어요. 장소와 전국 집계는 <time>{national.received}</time>에 받은
+          행정안전부 자료 기준이라 개별 조회와 다를 수 있어요.
+        </p>
+      </details>
+    </>
   );
 }
 export async function Destination({
@@ -120,10 +106,11 @@ export async function Destination({
   place: Place;
   home?: boolean;
 }) {
-  const [{ value: rows, status }, { rooms, statuses }] = await Promise.all([
+  const [{ value, status }, { rooms, statuses }] = await Promise.all([
     edition(),
     inspect(place.rooms),
   ]);
+  const rows = measuredRows(value);
   function data(p: Place) {
     const current = p === place ? rooms : p.rooms;
     const referral = evidence(p, rows);
@@ -145,13 +132,16 @@ export async function Destination({
         text,
         week,
       })),
+      queried: p === place && statuses.every((s) => s === "latest"),
       notice:
         "AI 추천 · " +
         notices[status] +
-        " 공중화장실 · " +
         (p === place
-          ? statuses.map((s) => notices[s]).join(" ")
-          : `${national.received}에 받은 자료예요. 장소 상세 화면에서 다시 확인해요.`),
+          ? statuses
+              .filter((s) => s !== "latest")
+              .map((s) => " 공중화장실 · " + notices[s])
+              .join("")
+          : ` 공중화장실은 ${national.received}에 받은 자료예요.`),
     };
   }
   const initial = data(place);
@@ -159,7 +149,7 @@ export async function Destination({
   if (!home)
     return (
       <main>
-        <Start initial={initial} stats={stats(rows)} weeks={weeks.length} />
+        <Start initial={initial} weeks={weeks.length} />
       </main>
     );
   const checked = places.filter((p) => references(p, rows).length);
@@ -182,38 +172,51 @@ export async function Destination({
       <Start
         initial={initial}
         choices={choices}
-        lead={`AI가 추천한 나들이 장소 가운데 공중화장실 자료로 확인한 ${checked.length}곳, 그중 ${checked.length - men}곳은 남자화장실에 교환대 기록이 없어요. 문을 두드려 보세요.`}
+        lead={`AI가 추천한 나들이 장소 ${checked.length}곳 중 ${checked.length - men}곳은 남자화장실에 교환대 기록이 없어요`}
         weeks={weeks.length}
-        stats={stats(rows)}
-        proof={rows.map(cite)}
+        findings={<Findings rows={rows} />}
+        survey={stats(rows)}
       >
         <section className="wrap neighborhood">
           <TownPicker />
-          <h2>
-            두드려도 대답이 없는 동네 <span>{quietTowns.length}곳</span>
-          </h2>
-          <p>교환대 기록이 10곳 이상이지만 남자화장실 기록은 0곳인 동네예요.</p>
-          <div className="townList">
-            {quietTowns.map((t) => (
-              <a href={townPath(t.name)} key={t.code}>
-                <MiniDoor kind={t.unknown ? "unknown" : "women"} />
-                <span>
-                  {t.name}
-                  <small>교환대 기록 {t.yes}곳</small>
-                </span>
-              </a>
-            ))}
+          <div
+            className="comparison"
+            aria-label="남자화장실에 교환대 기록이 있는 곳 비교"
+          >
+            {["제주특별자치도 서귀포시", "서울특별시 마포구"].map((name) => {
+              const t = townForRegion(name)!;
+              return (
+                <a key={name} href={townPath(name)}>
+                  <strong>{name.split(" ")[1]}</strong>
+                  <span>
+                    {t.men
+                      ? `${t.yes}칸 중 ${t.men}칸 열림`
+                      : `${t.yes}칸 모두 닫힘`}
+                  </span>
+                  <small>{yearRange(t.earliest, t.latest)} 기준</small>
+                  <span className="strip" aria-hidden="true">
+                    {Array.from({ length: t.yes }, (_, i) => (
+                      <i
+                        key={i}
+                        className={
+                          Math.floor(((i + 1) * t.men) / t.yes) >
+                          Math.floor((i * t.men) / t.yes)
+                            ? "answered"
+                            : undefined
+                        }
+                      />
+                    ))}
+                  </span>
+                </a>
+              );
+            })}
           </div>
-          <small>
-            행정안전부 자료를 받은 날 <time>{national.received}</time> · 방문 전
-            전화로 확인해 주세요.
-          </small>
         </section>
         {latest && consecutive && (
           <section className="wrap fresh">
             <h2>
-              <span className="weekLabel">{weekLabel(latest)}</span> 새 문{" "}
-              {fresh.length}개
+              <span className="weekLabel">{weekLabel(latest)}</span> AI가 새로
+              추천한 곳 {fresh.length}곳
             </h2>
             <small>
               <time>{latest}</time> 측정 주{partial} · 공중화장실은{" "}
@@ -239,8 +242,29 @@ export async function Destination({
             </div>
           </section>
         )}
+        <section className="wrap neighborhood">
+          <h2>
+            남자화장실 교환대 기록이 0곳인 동네{" "}
+            <span>{quietTowns.length}곳</span>
+          </h2>
+          <p>교환대 기록이 10곳 이상인 동네만 모았어요.</p>
+          <div className="townList">
+            {quietTowns.map((t) => (
+              <a href={townPath(t.name)} key={t.code}>
+                <MiniDoor kind={t.unknown ? "unknown" : "women"} />
+                <span>
+                  {t.name}
+                  <small>교환대 기록 {t.yes}곳</small>
+                </span>
+              </a>
+            ))}
+          </div>
+          <small>
+            행정안전부 자료를 받은 날 <time>{national.received}</time> · 방문 전
+            전화로 확인해 주세요.
+          </small>
+        </section>
       </Start>
-      <Findings rows={rows} />
     </main>
   );
 }
@@ -293,7 +317,10 @@ export async function Directory({
   kind: string;
   slug: string;
 }) {
-  const { value, status } = await edition();
+  const { value: all, status } = await edition();
+  const recent = measuredRows(all);
+  const value = kind === "q" ? all : recent;
+  const weekCount = period(recent).weeks.length;
   if (kind === "t") {
     const town = towns.find((t) => t.name === slug);
     if (!town) notFound();
@@ -346,19 +373,20 @@ export async function Directory({
       )}
       <Arms />
       <Hall
+        hasSurvey={region}
         region={region ? slug : undefined}
         items={items.map((p) => {
           const r = primary(p.rooms, p.name);
           const info = evidence(p, rows);
-          const { total, mentioned } = region ? info : evidence(p, value);
+          const { total, mentioned, men } = region ? info : evidence(p, recent);
           return {
             name: p.name,
             kind: r.kind,
             date: r.date,
             room: r.name,
             refs: references(p, value).map(cite),
-            weeks: period(value).weeks.length,
-            info: { ...info, total, mentioned },
+            weeks: weekCount,
+            info: { ...info, total, mentioned, men },
           };
         })}
       />
@@ -371,7 +399,7 @@ export async function Directory({
           {rows.map((q) =>
             q.quotes.map((t) => (
               <blockquote key={t}>
-                {t}
+                <q>{t}</q>
                 <br />
                 <Source slug={q.slug} week={q.week} />
               </blockquote>

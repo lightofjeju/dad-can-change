@@ -32,3 +32,28 @@ export function oldRecord(date: string, now = Date.now()) {
   yearAgo.setUTCFullYear(yearAgo.getUTCFullYear() - 1);
   return !!date && date < yearAgo.toISOString().slice(0, 10);
 }
+
+export function answerFact({
+  refs,
+  total,
+  men,
+}: {
+  refs: Citation[];
+  total: number;
+  men: number;
+}) {
+  const questions = new Set(refs.map((q) => q.slug)).size;
+  return `화장실을 따로 묻지 않은 나들이 질문 ${questions}개의 답 ${total}편 중 남자화장실을 말한 답은 ${men}편`;
+}
+
+// 장기간 빠진 질문의 과거 응답은 최근 네 주의 추천 수에 더하지 않는다.
+export function measuredRows(rows: Question[]) {
+  const weeks = new Set(period(rows).weeks.slice(-4));
+  return rows.filter((row) => weeks.has(row.week));
+}
+
+export function yearRange(earliest: string, latest: string) {
+  const from = earliest.slice(0, 4),
+    to = latest.slice(0, 4);
+  return (from === to ? to : from + "~" + to) + "년";
+}

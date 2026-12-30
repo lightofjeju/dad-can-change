@@ -52,6 +52,12 @@ export function evidence(p: Place, rows: Question[]): Referral {
     .sort((x, y) => y.q.week.localeCompare(x.q.week) || y.a.time - x.a.time);
   const counts = {
     total: hits.length,
+    // 기존 저장본은 질문별 남자화장실 언급이 모두 0이다.
+    men: hits.some(
+      ({ q, a }) => q.men > 0 && a.mentioned && a.hasMen === undefined,
+    )
+      ? undefined
+      : hits.filter(({ a }) => a.hasMen).length,
     mentioned: hits.filter((h) => h.a.mentioned).length,
   };
   for (const { q, a } of hits) {

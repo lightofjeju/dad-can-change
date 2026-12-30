@@ -85,6 +85,7 @@ export function buildTowns(rows: Raw[]) {
     if (names.has(name)) throw Error("시군구 중복 " + name);
     names.add(name);
     const prefix = new RegExp("^" + name.replace(" ", "\\s*"));
+    const dates = new Map<string, number>();
     const town: Town = {
       code,
       name,
@@ -93,6 +94,7 @@ export function buildTowns(rows: Raw[]) {
       men: 0,
       women: 0,
       unknown: 0,
+      dates: [],
       earliest: group[0].DAT_CRTR_YMD,
       latest: group[0].DAT_CRTR_YMD,
       rooms: [],
@@ -101,6 +103,7 @@ export function buildTowns(rows: Raw[]) {
       const date = t.DAT_CRTR_YMD;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
         throw Error("기준일 확인 필요 " + code);
+      dates.set(date, (dates.get(date) ?? 0) + 1);
       if (date < town.earliest) town.earliest = date;
       if (date > town.latest) town.latest = date;
       if (t.DIAP_EXCHCON_EN !== "Y") continue;
@@ -120,6 +123,7 @@ export function buildTowns(rows: Raw[]) {
         });
       }
     }
+    town.dates = Array.from(dates, ([date, count]) => ({ date, count }));
     town.rooms.sort((a, b) => a.name.localeCompare(b.name, "ko"));
     towns.push(town);
   }

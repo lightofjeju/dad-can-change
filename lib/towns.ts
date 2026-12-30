@@ -14,6 +14,7 @@ export type Town = {
   men: number;
   women: number;
   unknown: number;
+  dates: { date: string; count: number }[];
   earliest: string;
   latest: string;
   rooms: TownRoom[];

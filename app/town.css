@@ -7,7 +7,7 @@
   white-space: nowrap;
 }
 .townIntro h1 {
-  font-size: var(--fs32);
+  font-size: var(--fs24);
   line-height: 1.25;
   text-wrap: balance;
 }
@@ -28,10 +28,16 @@
   align-items: center;
   gap: var(--s4) var(--s8);
 }
-.townWall {
+.wallFigure {
   flex: 1 1 344px;
   max-width: 480px;
   margin-inline: auto;
+  min-width: 0;
+}
+.wallFigure small {
+  margin-top: 8px;
+}
+.townWall {
   background: #e3e1d4;
   border-radius: 16px;
   padding: var(--s4);
@@ -41,7 +47,7 @@
   margin-inline: auto;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  gap: var(--s1);
+  gap: clamp(1px, calc(16px - var(--columns) * 1px), 4px);
   max-width: calc(var(--columns) * 80px);
 }
 .townDoors i {
@@ -95,12 +101,37 @@
 .town .unlisted::before {
   background: var(--muted);
 }
-.town .unlisted::after {
-  border-radius: 0;
-  background: white;
-  width: 52%;
-  right: 24%;
-  height: 12%;
+.town :is(.women, .unlisted)::after {
+  display: none;
+}
+.town i span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font:
+    normal 700 var(--fs14)/1 "Pretendard Variable",
+    sans-serif;
+  color: white;
+}
+.townDoors i span {
+  animation: markDoor 180ms var(--lag) backwards;
+}
+@keyframes markDoor {
+  from {
+    opacity: 0;
+    transform: translateY(15%);
+  }
+}
+.townAnswer h2 strong {
+  display: block;
+  font-size: var(--fs32);
+  line-height: 1.15;
+}
+.townAnswer h2 small {
+  font-size: var(--fs16);
+  color: var(--ink);
+  font-weight: 700;
 }
 .knocked {
   animation: townTap 160ms 2;
@@ -163,10 +194,12 @@
   flex: 1;
   min-height: 52px;
 }
-.town .townKnock:hover,
-.townLinks a:first-child:hover {
-  color: white;
-  background: var(--ink);
+@media (hover: hover) {
+  .town .townKnock:hover,
+  .townLinks a:first-child:hover {
+    color: white;
+    background: var(--ink);
+  }
 }
 .townLegend {
   display: flex;
@@ -252,10 +285,7 @@
   border-top: 1px solid var(--line);
   padding-block: var(--s4);
 }
-.townRooms li {
-  content-visibility: auto;
-  contain-intrinsic-block-size: auto 160px;
-}
+
 .townRooms li > div:first-child {
   flex: 1 1 320px;
   min-width: 0;

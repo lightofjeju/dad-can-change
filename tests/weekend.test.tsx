@@ -90,7 +90,7 @@ test("지난 주말은 별도로 두고 목록을 열 때마다 담은 상태와
   const requests: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: string) => {
     requests.push(decodeURIComponent(url));
-    return Response.json({ kind, saved: false });
+    return Response.json({ kind, saved: false, date: "2023-12-20" });
   });
   const records = [
     { name: "서울숲", kind: "men", date: nextSaturday() },
@@ -112,7 +112,11 @@ test("지난 주말은 별도로 두고 목록을 열 때마다 담은 상태와
   fireEvent.click(ui.getByRole("button", { name: "닫기" }));
   kind = "men";
   fireEvent.click(open);
-  await ui.findByText(/오늘 다시 조회했어요/);
+  await ui.findByText(/오늘 조회했고, 기록 기준일은/);
+  assert.match(
+    ui.container.textContent!,
+    /오늘 조회했고, 기록 기준일은 2023-12-20이에요/,
+  );
   assert.equal(ui.queryByText(/담은 뒤 기록이 바뀐 곳/), null);
   assert.equal(requests.length, 2);
 });

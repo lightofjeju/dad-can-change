@@ -276,19 +276,6 @@
   gap: 4px;
   padding: 0 5px 0 2px;
 }
-.ticks i {
-  width: 3px;
-  height: 12px;
-  border-radius: 2px;
-  background: currentColor;
-  transform: skew(-18deg);
-}
-.ticks i:first-child {
-  opacity: 0.35;
-}
-.ticks i:nth-child(2) {
-  opacity: 0.65;
-}
 .set .ticks,
 .set .promptText {
   position: static;

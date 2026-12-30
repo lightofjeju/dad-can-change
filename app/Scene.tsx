@@ -144,9 +144,7 @@ export function Scene({
         </span>
         {!open && (
           <span className="ticks">
-            <i />
-            <i />
-            <i />
+            <Icon name="swipe" size={20} />
           </span>
         )}
       </span>

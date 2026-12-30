@@ -86,6 +86,8 @@ async function measure(page: Page) {
       fontSizes: [...sizes].sort((a, b) => a - b),
       splitDates,
       door: box(".hero .scene"),
+      handle: box(".hero .handle"),
+      alternative: box(".nearest strong"),
       result: box(".resultLead h2"),
       name: box(".primaryName"),
       directions: box(
@@ -107,9 +109,17 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
     expect.soft(result.minFont, key).toBeGreaterThanOrEqual(14);
     expect.soft(result.fontSizes.length, key).toBeLessThanOrEqual(6);
     expect.soft(result.splitDates, key).toEqual([]);
+    if (state === "home" && result.width === 390) {
+      expect.soft(result.door?.top, key).toBeLessThanOrEqual(330);
+      expect.soft(result.door?.inside, key).toBe(true);
+      expect.soft(result.handle?.inside, key).toBe(true);
+      expect.soft(result.documentHeight, key).toBeLessThanOrEqual(2600);
+    }
     if (state === "question")
       expect.soft(result.documentHeight, key).toBeLessThan(6000);
     if (state.startsWith("open-") && [360, 390].includes(result.width)) {
+      if (state === "open-no")
+        expect.soft(result.alternative?.inside, key).toBe(true);
       expect.soft(result.scrollY, key).toBe(0);
       for (const field of ["door", "result", "name", "directions"] as const)
         expect.soft(result[field]?.inside, key + " " + field).toBe(true);
@@ -137,7 +147,19 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
       await page.setViewportSize({ width, height });
       await page.evaluate(() => window.scrollTo(0, 0));
       if (state === "home" || state === "open-yes") {
-        if (state === "home") await record("home");
+        if (state === "home") {
+          await record("home");
+          await expect(page.locator(".comparison a")).toHaveCount(2);
+          await expect(
+            page.locator(".comparison a").first().locator("i"),
+          ).toHaveCount(96);
+          await expect(
+            page.locator(".comparison a").last().locator(".answered"),
+          ).toHaveCount(73);
+          await expect(page.locator(".fresh + .neighborhood h2")).toContainText(
+            "기록이 0곳인 동네 11곳",
+          );
+        }
         // 키 입력은 브라우저의 자동 가운데 정렬 없이 실제 버튼을 작동시킨다.
         const door = page.locator(".hero .scene");
         await door.evaluate((el) =>
@@ -150,6 +172,11 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
           "aria-label",
           state === "home" ? /대신 갈 곳.*길찾기/ : /서울숲.*길찾기/,
         );
+        await expect(page.locator(".resultLead .source")).toHaveText(
+          "GenRank에서 장소 보기",
+        );
+        if (state === "home")
+          await expect(action).toHaveText("한바탕국민체육센터 길찾기");
         await record(state === "home" ? "open-no" : state);
         await page.keyboard.press("Space");
         await expect(door).toHaveAttribute("aria-expanded", "false");
@@ -161,9 +188,12 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
           await expect(page.locator(".townDoors > i")).toHaveCount(
             state === "mapo" ? 103 : 96,
           );
+          await expect(page.locator(".townDoors .women")).toHaveCount(
+            state === "mapo" ? 30 : 96,
+          );
           if (state === "seogwipo")
             await expect(page.locator(".townAnswer h2")).toHaveText(
-              "96곳을 두드렸지만 대답한 남자화장실은 0곳",
+              /0곳\s*교환대 기록 96곳 중 남자화장실 · 2024년 기준/,
             );
         }
         await record(state);

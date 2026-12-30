@@ -47,7 +47,7 @@ test.afterEach(() => {
   cleanup();
   w.localStorage.clear();
 });
-function screen(name: string) {
+function screen(name: string, queried = false) {
   const place = places.find((p) => p.name === name)!;
   const q = references(place, saved)[0];
   return render(
@@ -67,6 +67,8 @@ function screen(name: string) {
     >
       <Visit
         place={place}
+        queried={queried}
+        weeks={4}
         referral={evidence(place, saved)}
         refs={references(place, saved)}
         next={"/p/" + nextPlace(place, saved)?.name}
@@ -79,6 +81,7 @@ function screen(name: string) {
 }
 test("한 손으로 문 밀기, 팔 변경, 저장과 복원", () => {
   let ui = screen("서울숲");
+  assert.ok(!ui.queryByRole("button", { name: "오른팔" }));
   const status = ui.getByRole("status");
   assert.equal(status.textContent, "");
   const door = ui.getByRole("button", { name: /서울숲.*밀어서/ });
@@ -140,12 +143,23 @@ test("대릉원 쪽지와 벽 안내지, 첫 대안 이름과 이동 위치", ()
     ui.container.querySelector(".paper")!.textContent!,
     /여자화장실에만\n기록이 있어요/,
   );
+  assert.match(
+    ui.container.querySelector(".resultLead")!.textContent!,
+    /2026-12-31에 받은 자료로, 기록 기준일은/,
+  );
   const name = "숭혜전 소공원 화장실";
   assert.equal(
     ui.container.querySelector(".nearest strong")!.textContent,
     name,
   );
   const link = ui.getByRole("link", { name: /대신 갈 곳.*길찾기/ });
+  assert.equal(link.textContent, name + " 길찾기");
+  assert.ok(ui.container.querySelector(".recordBody .actions"));
+  assert.equal(
+    ui.container.querySelectorAll(".tools .actions a[href*='map.naver.com']")
+      .length,
+    1,
+  );
   assert.ok(decodeURIComponent(link.getAttribute("href")!).includes(name));
   assert.equal(ui.container.querySelectorAll(".nearest").length, 1);
   assert.ok(
@@ -179,6 +193,10 @@ test("복도는 문을 따로 열고 이름표에서 이동한다", () => {
   fireEvent.click(plate);
   assert.equal(document.activeElement, plate);
   assert.ok(ui.getByText("3곳 중 1곳 열었어요"));
+  assert.match(
+    ui.container.textContent!,
+    /화장실을 따로 묻지 않은 나들이 질문.*15편 중 남자화장실을 말한 답은 0편/,
+  );
   for (const door of ui.getAllByRole("button", { name: /밀어서/ }))
     fireEvent.click(door);
   assert.ok(ui.getByText("3곳 중 3곳 열었어요"));
@@ -189,10 +207,7 @@ test("복도는 문을 따로 열고 이름표에서 이동한다", () => {
   );
   assert.match(ui.container.textContent!, /여자화장실에만/);
   assert.match(ui.container.textContent!, /기록이 없어요/);
-  assert.match(
-    ui.container.textContent!,
-    /15편 중 남자화장실이나 교환대를 말한 답은 0편/,
-  );
+  assert.equal(ui.container.querySelectorAll(".answerCount").length, 1);
   assert.equal(ui.container.querySelectorAll(".station").length, 1);
 });
 test("저장한 지역을 첫 화면과 장소 검색에 함께 적용", () => {
@@ -252,14 +267,26 @@ test("최신 주에 일부 질문만 받으면 질문 수를 덧붙인다", () =
   );
 });
 test("서울숲에는 시설 안내 없이 근거 질문과 다음 문 표시", () => {
-  const ui = screen("서울숲");
-  assert.ok(ui.container.querySelector(".doorArea .memo .sourceDate"));
+  const ui = screen("서울숲", true);
+  assert.ok(ui.container.querySelector(".intro .memo .sourceDate"));
   assert.equal(
     ui.getByRole("link", { name: "다음 문" }).getAttribute("href"),
     "/p/서울식물원",
   );
   fireEvent.click(ui.getByRole("button", { name: /밀어서/ }));
   assert.doesNotMatch(ui.container.textContent!, /큰 시설/);
+  assert.match(
+    ui.container.querySelector(".resultLead")!.textContent!,
+    /오늘 조회했고, 기록 기준일은 2023-12-20이에요/,
+  );
+  assert.equal(
+    ui.container.querySelector(".recommendation b")?.textContent,
+    "AI 추천 · 최근 4주 답 15편에 나온 곳",
+  );
+  assert.equal(
+    ui.container.querySelector(".recommendation .source")?.textContent,
+    "GenRank에서 장소 보기",
+  );
 });
 test("지역을 기억해도 서버 HTML에는 전주 한옥마을의 원문과 기록, 질문별 날짜가 남는다", () => {
   const data = ["전주 한옥마을", "경주월드"].map((name) => {
@@ -281,16 +308,13 @@ test("지역을 기억해도 서버 HTML에는 전주 한옥마을의 원문과 
   );
   const doc = new JSDOM(html).window.document;
   assert.match(doc.querySelector(".picker")!.textContent!, /전주 한옥마을/);
-  assert.match(doc.querySelector(".doorArea .source")!.textContent!, /GenRank/);
+  assert.match(doc.querySelector(".intro .source")!.textContent!, /GenRank/);
   assert.match(doc.querySelector(".records")!.textContent!, /한옥마을역사관/);
   assert.equal(
     doc.querySelectorAll(".dates").length,
     new Set(data[0].refs.map((q) => q.slug)).size,
   );
-  assert.equal(
-    doc.querySelectorAll(".dates .source").length,
-    data[0].refs.length,
-  );
+  assert.equal(doc.querySelectorAll(".dates time").length, data[0].refs.length);
   assert.ok(
     Array.from(doc.querySelectorAll(".records .phone")).some(
       (phone) => phone.textContent === "063-281-5123",

@@ -66,17 +66,18 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
   );
   assert.ok(
     body.includes(
-      "AI가 추천한 나들이 장소 가운데 공중화장실 자료로 확인한 126곳, 그중 73곳은 남자화장실에 교환대 기록이 없어요. 문을 두드려 보세요.",
+      "AI가 추천한 나들이 장소 126곳 중 73곳은 남자화장실에 교환대 기록이 없어요",
     ),
   );
   assert.ok(
-    body.indexOf("새 문 12개") > 0 &&
-      body.indexOf("새 문 12개") < body.indexOf('class="wrap evidence"'),
+    body.indexOf("AI가 새로 추천한 곳 12곳") > 0 &&
+      body.indexOf("AI가 새로 추천한 곳 12곳") <
+        body.indexOf('class="wrap evidence"'),
   );
   for (const slug of new Set(saved.map((q) => q.slug)))
     assert.ok(body.includes(source(slug)));
   for (const word of [
-    "답변 318편",
+    "화장실을 따로 묻지 않은 나들이 질문 14개의 답 318편 중 남자화장실을 말한 답은 0편",
     "등록 기록 9,834건",
     "2026-12-31",
     "근거 질문 보기",
@@ -86,6 +87,11 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
   assert.doesNotMatch(body, /저장본|질문 14개 기준/);
   assert.ok(
     body.replace(/<\/?time>/g, "").includes("GenRank 4주 측정(2026-12-27까지)"),
+  );
+  assert.equal(body.match(/남자화장실을 말한 답은/g)?.length, 1);
+  assert.match(
+    (await metadata("home", "main")).description!,
+    /화장실을 따로 묻지 않은 나들이 질문 14개의 답 318편/,
   );
   await png(await fact());
 });
@@ -198,7 +204,7 @@ test("홈의 동네 목록과 질문별 근거는 첫 HTML에서 확인할 수 �
   const home = html(
     await Destination({ place: lookup.get("전주 한옥마을")!, home: true }),
   );
-  assert.ok(home.includes("두드려도 대답이 없는 동네"));
+  assert.ok(home.includes("남자화장실 교환대 기록이 0곳인 동네"));
   assert.ok(
     home.includes("/t/" + encodeURIComponent("제주특별자치도 서귀포시")),
   );

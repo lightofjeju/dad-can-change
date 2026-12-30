@@ -220,7 +220,7 @@ test("동작 권한은 켜기 단추를 누를 때만 요청하고 거절하면 
     },
   });
   const ui = render(<Fixture men />);
-  const name = "두드려서 열기 켜기";
+  const name = "휴대폰을 쳐서 열기 켜기";
   // 값이 저절로 들어오는 휴대폰이 있어 먼저 1.2초 들어 본다.
   visibility(true);
   assert.equal(ui.queryByText(name), null);
@@ -248,6 +248,6 @@ test("터치가 되는 데스크톱에서도 동작 권한을 묻지 않음", (t
     Reflect.deleteProperty(w, "matchMedia");
   });
   const ui = render(<Fixture men />);
-  assert.equal(ui.queryByText("두드려서 열기 켜기"), null);
+  assert.equal(ui.queryByText("휴대폰을 쳐서 열기 켜기"), null);
   assert.equal(ui.queryByText("휴대폰을 똑똑 두드려도 열려요"), null);
 });

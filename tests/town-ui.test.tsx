@@ -29,6 +29,7 @@ const town = {
   unknown: 0,
   earliest: "2024-07-19",
   latest: "2024-07-19",
+  dates: [{ date: "2024-07-19", count: 391 }],
 };
 test("서귀포의 문은 모두 닫힌 채로 남고, 공유와 기관 문의에는 기록 기준을 밝혀요", async () => {
   let copied = "";
@@ -44,7 +45,10 @@ test("서귀포의 문은 모두 닫힌 채로 남고, 공유와 기관 문의�
   assert.equal(localStorage.getItem("town"), town.name);
   assert.equal(ui.container.querySelectorAll(".townDoors > i").length, 96);
   fireEvent.click(ui.getByRole("button", { name: "똑똑 두드리기" }));
-  assert.ok(ui.getByText("96곳을 두드렸지만 대답한 남자화장실은 0곳"));
+  assert.ok(ui.getByText("0곳"));
+  assert.ok(ui.getByText("교환대 기록 96곳 중 남자화장실 · 2024년 기준"));
+  assert.equal(ui.container.querySelectorAll(".townDoors .women").length, 96);
+  assert.ok(ui.getByText(/문 하나가 기록 한 곳/));
   assert.equal(ui.container.querySelectorAll(".townDoors .answered").length, 0);
   fireEvent.click(ui.getByRole("button", { name: "공유" }));
   await ui.findByText(/주소를 복사했어요/);
@@ -61,6 +65,11 @@ test("남자화장실 기록만 열리고 위치 미기재는 따로 표시해�
     <TownWall
       {...town}
       name="시험 지역"
+      latest="2099-01-01"
+      dates={[
+        { date: "2024-07-19", count: 4 },
+        { date: "2099-01-01", count: 387 },
+      ]}
       men={3}
       women={16}
       unknown={2}
@@ -71,6 +80,15 @@ test("남자화장실 기록만 열리고 위치 미기재는 따로 표시해�
   fireEvent.click(ui.getByRole("button", { name: "똑똑 두드리기" }));
   assert.equal(ui.container.querySelectorAll(".townDoors .answered").length, 3);
   assert.equal(ui.container.querySelectorAll(".townDoors .unlisted").length, 2);
+  assert.ok(ui.getByText(/1년 넘은 기록 4곳이 섞여 있어요/));
+  assert.equal(
+    ui.container.querySelector(".townDoors .unlisted")?.textContent,
+    "?",
+  );
+  assert.equal(
+    ui.container.querySelector(".townDoors .women")?.textContent,
+    "여",
+  );
   assert.match(ui.container.textContent!, /여자화장실에만 16곳/);
   assert.match(ui.container.textContent!, /위치 미기재 2곳/);
 });
@@ -102,7 +120,7 @@ test("문 222개 중 147개를 차례로 열고 1.6초 안에 결과를 알려�
   const delays = doors.map((d) => parseInt(d.style.getPropertyValue("--lag")));
   assert.ok(delays.every((lag, i) => i === 0 || lag > delays[i - 1]));
   act(() => t.mock.timers.tick(1600));
-  assert.ok(ui.getByText(/147곳이 대답했어요/));
+  assert.ok(ui.getByText("147곳"));
 });
 test("읍면동을 골랐다가 전체 목록으로 돌아올 수 있어요", () => {
   const room = {

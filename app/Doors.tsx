@@ -1,9 +1,10 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { labels, source, pathFor, type Kind, type Referral } from "@/lib/core";
+import { labels, pathFor, type Kind, type Referral } from "@/lib/core";
 import { period, oldRecord, type Citation } from "@/lib/measurement";
 import { Scene } from "./Scene";
-import { PlaceSource } from "./PlaceSource";
+import { Icon } from "./icons";
+import { PlaceSource, QuestionSource } from "./PlaceSource";
 import { usePhoneKnock } from "./usePhoneKnock";
 import { KnockSound, playKnock } from "./KnockSound";
 
@@ -11,30 +12,32 @@ export const reduce = () =>
   typeof matchMedia === "function" &&
   matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function Memo({ info }: { info: Referral }) {
+export function Memo({
+  info,
+  inline = false,
+}: {
+  info: Referral;
+  inline?: boolean;
+}) {
   if (!info.slug) return null;
-  const link = (
-    <a
-      className="source"
-      href={source(info.slug)}
-      title={info.text}
-      target="_blank"
-      rel="noreferrer"
-    >
-      {!info.quote && <>{info.text} · </>}
-      <span className="sourceDate">GenRank · {info.week} 측정 주</span>
-    </a>
-  );
-  return info.quote ? (
-    <blockquote className="memo">
-      <q>{info.quote}</q>
-      <div>
-        <b>{info.model}</b>
-        {link}
+  const note = (
+    <>
+      <div className="excerpt">
+        {info.quote ? <q>{info.quote}</q> : info.text}{" "}
+        {info.model && <b>{info.model}</b>}
       </div>
-    </blockquote>
+      <div className="memoOrigin">
+        <QuestionSource slug={info.slug} text={info.text} />
+        <small className="sourceDate">
+          <time>{info.week}</time> 측정 주
+        </small>
+      </div>
+    </>
+  );
+  return inline || !info.quote ? (
+    note
   ) : (
-    link
+    <blockquote className="memo">{note}</blockquote>
   );
 }
 export function Proof({
@@ -76,10 +79,9 @@ export function Proof({
           .filter((q) => q.slug === slug)
           .sort((a, b) => b.week.localeCompare(a.week));
         return (
-          <a key={slug} href={source(slug)} target="_blank" rel="noreferrer">
+          <div key={slug}>
             {group[0].text}
             <small>
-              GenRank ·{" "}
               {group.map((q, i) => (
                 <time key={q.week}>
                   {i ? ", " : ""}
@@ -87,30 +89,52 @@ export function Proof({
                 </time>
               ))}
             </small>
-          </a>
+            <QuestionSource slug={slug} text={group[0].text} />
+          </div>
         );
       })}
     </details>
   );
 }
-export function Count({
+export function Recommendation({
   name,
   info,
-  refs = [],
   weeks,
 }: {
   name: string;
   info: Referral;
-  refs?: Citation[];
-  weeks?: number;
+  weeks: number;
 }) {
-  const n = weeks ?? period(refs).weeks.length;
-  return info.total > 0 ? (
-    <div className="answerCount">
-      {n > 0 && <>최근 {n}주 동안 </>}이곳을 추천한 AI 답 {info.total}편 중
-      남자화장실이나 교환대를 말한 답은 {info.mentioned}편이에요.
-      <Proof rows={refs} />
+  return (
+    <div className="recommendation">
+      <b>
+        {info.total
+          ? `AI 추천 · 최근 ${weeks}주 답 ${info.total}편에 나온 곳`
+          : "최근 측정 주에는 추천 기록이 없어요"}
+      </b>
       <PlaceSource name={name} />
+      {info.week && (
+        <small>
+          <time>{info.week}</time> 측정 주
+        </small>
+      )}
+    </div>
+  );
+}
+export function Count({
+  info,
+  refs = [],
+  proof = true,
+}: {
+  info: Referral;
+  refs?: Citation[];
+  proof?: boolean;
+}) {
+  return info.total > 0 && info.men !== undefined ? (
+    <div className="answerCount">
+      화장실을 따로 묻지 않은 나들이 질문에 이곳을 추천한 답 {info.total}편 중
+      남자화장실을 말한 답은 {info.men}편이에요.
+      {proof && <Proof rows={refs} />}
     </div>
   ) : null;
 }
@@ -278,7 +302,7 @@ export function Door({
       <KnockSound />
       {phone.request ? (
         <button className="knockPermission" onClick={phone.request}>
-          두드려서 열기 켜기
+          휴대폰을 쳐서 열기 켜기
         </button>
       ) : (
         phone.receiving && (
@@ -300,10 +324,12 @@ export type HallItem = {
 };
 function HallDoor({
   item,
+  showCount,
   open,
   toggle,
 }: {
   item: HallItem;
+  showCount: boolean;
   open: boolean;
   toggle: () => void;
 }) {
@@ -329,6 +355,7 @@ function HallDoor({
         }}
       >
         {name}
+        {!open && <Icon name="down" size={18} />}
       </a>
       <Door
         name={name}
@@ -345,18 +372,18 @@ function HallDoor({
       <div className="outcome">
         {open && (
           <>
+            <Recommendation
+              name={name}
+              info={info}
+              weeks={item.weeks ?? period(item.refs ?? [info]).weeks.length}
+            />
             <strong>{labels[kind]}</strong>
             <div>{item.room}</div>
             <small>
               행정안전부 기준일 <time>{date}</time>
             </small>
             <Memo info={info} />
-            <Count
-              name={name}
-              info={info}
-              refs={item.refs}
-              weeks={item.weeks}
-            />
+            {showCount && <Count info={info} proof={false} />}
           </>
         )}
       </div>
@@ -366,8 +393,10 @@ function HallDoor({
 export function Hall({
   items,
   region,
+  hasSurvey = false,
 }: {
   items: HallItem[];
+  hasSurvey?: boolean;
   region?: string;
 }) {
   const [opened, setOpened] = useState<string[]>([]);
@@ -414,10 +443,10 @@ export function Hall({
           {items.length > 1 && (
             <>
               <button aria-label="이전 문" onClick={() => step(-1, false)}>
-                ‹
+                <Icon name="previous" />
               </button>
               <button aria-label="다음 문" onClick={() => step(1, false)}>
-                ›
+                <Icon name="next" />
               </button>
             </>
           )}
@@ -436,6 +465,7 @@ export function Hall({
           <HallDoor
             key={item.name}
             item={item}
+            showCount={!hasSurvey && opened.at(-1) === item.name}
             open={opened.includes(item.name)}
             toggle={() =>
               setOpened((prev) =>

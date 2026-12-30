@@ -11,7 +11,7 @@ export function PlaceSource({ name }: { name: string }) {
       target="_blank"
       rel="noreferrer"
     >
-      GenRank에서 {name} 보기
+      GenRank에서 장소 보기
     </a>
   ) : null;
 }
@@ -25,30 +25,37 @@ export function SourceLine({
   slug: string;
   week: string;
 }) {
-  const id = (slugs as Record<string, string>)[name];
   return (
     <div className="sourceLine">
-      {id && (
-        <a
-          className="source"
-          aria-label={name + " GenRank 장소"}
-          href={"https://www.genrank.com/ko-kr/e/" + encodeURIComponent(id)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          GenRank 장소
-        </a>
-      )}
+      <PlaceSource name={name} />
       {slug && (
-        <a
-          className="source"
-          href={source(slug)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {!id && "GenRank "}질문 · <time>{week}</time> 측정 주
-        </a>
+        <>
+          <QuestionSource slug={slug} />
+          <small>
+            <time>{week}</time> 측정 주
+          </small>
+        </>
       )}
     </div>
+  );
+}
+
+export function QuestionSource({
+  slug,
+  text,
+}: {
+  slug: string;
+  text?: string;
+}) {
+  return (
+    <a
+      className="source"
+      href={source(slug)}
+      title={text}
+      target="_blank"
+      rel="noreferrer"
+    >
+      GenRank에서 질문 보기
+    </a>
   );
 }

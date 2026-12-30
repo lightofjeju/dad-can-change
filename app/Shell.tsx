@@ -8,13 +8,13 @@ import {
   type ReactNode,
 } from "react";
 import national from "../data/national.json";
+import { QuestionSource } from "./PlaceSource";
 import { Icon, Logo } from "./icons";
 import { nextSaturday } from "@/lib/calendar";
 import {
   compact,
   mapUrl,
   pathFor,
-  source,
   regionPath,
   townPath,
   type Kind,
@@ -29,12 +29,13 @@ export type Entry = {
 };
 type Panel = "towns" | "search" | "saved" | "questions" | "regions";
 type Trip = { name: string; kind: Kind; date: string };
-type RecordStatus = { kind: Kind; saved: boolean };
+type RecordStatus = { date?: string; kind: Kind; saved: boolean };
 type Settings = {
   town: string;
   region: string;
   ready: boolean;
   arm: string;
+  armKnown: boolean;
   setArm: (a: string) => void;
   show: (p: Panel) => void;
   list: string[];
@@ -128,7 +129,8 @@ export function Shell({
   const [town, setTown] = useState("");
   const [region, remember] = useState(""),
     [ready, loaded] = useState(false);
-  const [arm, set] = useState("left"),
+  const [armKnown, knowArm] = useState(false),
+    [arm, set] = useState("left"),
     [trips, change] = useState<Trip[]>([]),
     [records, setRecords] = useState<Record<string, RecordStatus>>({}),
     [panel, pick] = useState<Panel>("search"),
@@ -144,7 +146,11 @@ export function Shell({
       const lastTown = localStorage.getItem("town");
       if (lastTown && towns.includes(lastTown)) setTown(lastTown);
       remember(localStorage.getItem("region") || "");
-      if (localStorage.getItem("arm") === "right") set("right");
+      const remembered = localStorage.getItem("arm");
+      if (remembered === "left" || remembered === "right") {
+        set(remembered);
+        knowArm(true);
+      }
       const data = JSON.parse(localStorage.getItem("weekend") || "[]");
       if (Array.isArray(data)) {
         const restored = restore(data, entries);
@@ -181,6 +187,7 @@ export function Shell({
     dialog.current?.scrollTo(0, 0);
   }
   function setArm(a: string) {
+    knowArm(true);
     set(a);
     if (!write("arm", a)) warn(true);
   }
@@ -257,6 +264,17 @@ export function Shell({
                 <small>
                   {!record ? (
                     "기록을 확인하고 있어요."
+                  ) : record.date ? (
+                    <>
+                      {record.saved ? (
+                        <>
+                          <time>{national.received}</time>에 받은 자료로
+                        </>
+                      ) : (
+                        "오늘 조회했고"
+                      )}
+                      , 기록 기준일은 <time>{record.date}</time>이에요.
+                    </>
                   ) : record.saved ? (
                     <span className="savedDate">
                       {national.received}에 받은 자료예요.
@@ -298,7 +316,7 @@ export function Shell({
   }
   return (
     <Context.Provider
-      value={{ town, region, ready, arm, setArm, list, save, show }}
+      value={{ town, region, ready, arm, armKnown, setArm, list, save, show }}
     >
       <div data-arm={arm} data-ready={ready}>
         <header>
@@ -462,15 +480,12 @@ export function Shell({
 }
 export function Source({ slug, week }: { slug: string; week: string }) {
   return slug ? (
-    <a
-      className="source"
-      style={{ whiteSpace: "nowrap" }}
-      href={source(slug)}
-      target="_blank"
-      rel="noreferrer"
-    >
-      GenRank · {week} 측정 주
-    </a>
+    <span className="questionOrigin">
+      <QuestionSource slug={slug} />
+      <small>
+        <time>{week}</time> 측정 주
+      </small>
+    </span>
   ) : null;
 }
 export function Arms() {

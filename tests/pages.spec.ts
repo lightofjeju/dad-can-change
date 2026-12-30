@@ -26,7 +26,7 @@ test("첫 HTML, 사이트맵, OG 이미지", async ({ request }) => {
     if (path === "/") {
       expect(html).toContain('class="picker"');
       expect(html).toContain("근거 질문 보기");
-      expect(html).toContain("새 문");
+      expect(html).toContain("AI가 새로 추천한 곳");
     }
     // 장소 자료 옆에는 GenRank의 그 장소 페이지 링크가 첫 HTML부터 있다.
     expect(html).toContain("https://www.genrank.com/ko-kr/e/");

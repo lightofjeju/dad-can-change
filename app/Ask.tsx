@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Icon } from "./icons";
 import { Proof } from "./Doors";
-import type { Citation } from "@/lib/measurement";
+import { answerFact, type Citation } from "@/lib/measurement";
 export type AnswerStats = { total: number; men: number; refs: Citation[] };
 export function Ask({
   name,
@@ -25,12 +25,7 @@ export function Ask({
   }
   return (
     <section className="ask">
-      {stats && (
-        <p>
-          AI 답 {stats.total}편 중 남자화장실을 언급한 답은 {stats.men}
-          편이에요.{" "}
-        </p>
-      )}
+      {stats && <p>{answerFact(stats)}이에요.</p>}
       {stats && <Proof rows={stats.refs} overall />}
       <div className="between">
         <h3>AI에게 다시 물을 때</h3>

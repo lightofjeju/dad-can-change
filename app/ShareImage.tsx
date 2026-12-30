@@ -2,7 +2,7 @@ import type { Town } from "@/lib/towns";
 import national from "../data/national.json";
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
-import { tally, period } from "@/lib/measurement";
+import { tally, period, answerFact } from "@/lib/measurement";
 import {
   aggregate,
   primary,
@@ -72,7 +72,7 @@ export async function shareImage(title: string, place: Place) {
           ))}
         </div>
         <div style={{ fontSize: 28, color: "#496275", whiteSpace: "nowrap" }}>
-          {place.region + " · " + room.date.slice(0, 4) + "년 기록"}
+          {place.region + " · " + "기준일 " + room.date}
         </div>
         <div
           style={{
@@ -260,7 +260,7 @@ export async function groupImage(
       }}
     >
       <div style={{ fontSize: 28, color: "#00665f" }}>
-        {`아빠가 갈 곳 · 행정안전부 자료 ${national.received}`}
+        {`아빠가 갈 곳 · 행정안전부 자료 ${national.received}에 받음 · 기준일은 장소마다 다름`}
       </div>
       <div
         style={{
@@ -346,9 +346,11 @@ export async function groupImage(
           </div>
         ))}
       </div>
-      <div style={{ fontSize: 37, borderBottom: "7px solid #ffcf54" }}>
+      <div
+        style={{ fontSize: fact ? 24 : 37, borderBottom: "7px solid #ffcf54" }}
+      >
         {fact
-          ? `답 ${total}편 중 남자화장실을 말한 답 ${men}편`
+          ? answerFact({ refs: rows, total, men })
           : `남자화장실에 교환대 기록이 있는 장소 ${stats.men}곳`}
       </div>
       <div
@@ -449,7 +451,7 @@ export async function townImage(town: Town) {
       >{`여자화장실에만 ${women}곳 · 위치 미기재 ${unknown}곳`}</div>
       <div
         style={{ fontSize: 23, color: "#496275" }}
-      >{`행정안전부 자료 기준일 ${earliest === latest ? latest : earliest + "~" + latest} · 방문 전 전화로 확인해 주세요.`}</div>
+      >{`행정안전부 자료 ${national.received}에 받음 · 기준일은 장소마다 다름 (${earliest === latest ? latest : earliest + "~" + latest})`}</div>
     </div>,
     await imageOptions(),
   );

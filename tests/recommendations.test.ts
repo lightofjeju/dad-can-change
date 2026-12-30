@@ -20,6 +20,10 @@ test("서울숲의 최근 원문과 출처, 다음 문", () => {
   assert.match(e.quote, /^서울숲: 잔디광장/);
   assert.equal(e.week, "2026-12-27");
   assert.equal(e.mentioned, 0);
+  assert.equal(e.men, 0);
+  assert.equal(evidence(lookup.get("전주 한옥마을")!, saved).total, 24);
+  const zoo = evidence(lookup.get("서울대공원 동물원")!, saved);
+  assert.deepEqual([zoo.mentioned, zoo.men], [1, 0]);
   assert.equal(nextPlace(forest, saved)?.name, "서울식물원");
   for (const p of places) assert.notEqual(nextPlace(p, saved)?.name, p.name);
 });
@@ -117,6 +121,7 @@ test("별칭 중복과 두 표현을 한 편으로 집계하고 같은 주나 �
     ],
   });
   const e = evidence(p, [row]);
+  assert.equal(e.men, 1);
   assert.deepEqual([e.total, e.mentioned, e.model], [2, 1, "x"]);
   assert.match(e.quote, /^국립과천과학관에는/);
   const newer = {

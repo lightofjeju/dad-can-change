@@ -138,6 +138,7 @@ export type Referral = {
   text: string;
   total: number;
   mentioned: number;
+  men?: number;
   model: string;
   quote: string;
 };
@@ -146,6 +147,7 @@ type Answer = {
   model: string;
   time: number;
   mentioned: boolean;
+  hasMen?: boolean;
   lines: Partial<Record<string, string>>;
 };
 const models: Record<string, string> = {
@@ -321,6 +323,7 @@ export function summarize(x: Result, catalog?: Map<string, string[]>) {
       names: listed,
       model: Object.hasOwn(models, id) ? models[id] : id,
       time: Date.parse(r.measured_at || "") || 0,
+      hasMen,
       mentioned: hasMen || !!match || /교환대/.test(r.response_text),
       lines: Object.fromEntries(
         listed

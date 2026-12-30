@@ -24,7 +24,6 @@
     grid-template-columns: 45% 51%;
   }
   .picker {
-    padding: var(--s3);
     gap: var(--s2);
   }
   .picker strong {
@@ -51,11 +50,6 @@
 @media (max-width: 850px) {
   .hall ul {
     grid-auto-columns: 38%;
-  }
-}
-@media (min-width: 721px) and (max-width: 770px) {
-  .intro .proof summary {
-    letter-spacing: -0.05em;
   }
 }
 /* 휴대폰은 한 열. 문을 열면 소개 대신 길찾기부터 보여 준다. */
@@ -100,7 +94,7 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    padding: var(--s4) 0 var(--s2);
+    padding: 8px 0;
   }
   .intro {
     align-self: stretch;
@@ -115,14 +109,10 @@
   .lead {
     font-size: var(--fs16);
     line-height: 1.45;
-    margin: var(--s2) 0;
+    margin: 4px 0 12px;
     max-width: 365px;
   }
-  .picker {
-    max-width: none;
-    padding: var(--s2) var(--s3);
-    border-radius: 14px;
-  }
+
   .picker > svg {
     width: 23px;
   }
@@ -135,10 +125,7 @@
   .change {
     font-size: var(--fs14);
   }
-  .doorArea > .source {
-    font-size: var(--fs14);
-    margin: 0 0 0 var(--s1);
-  }
+
   .hero .scene {
     border-radius: 22px;
     aspect-ratio: auto;
@@ -166,7 +153,7 @@
     gap: var(--s2);
   }
   .result {
-    padding: var(--s3) 0 var(--s4);
+    padding: 8px 0 16px;
   }
   .result h2 {
     font-size: var(--fs20);
@@ -179,12 +166,8 @@
   .span {
     margin-top: var(--s4);
   }
-  .findings,
   .directory {
     padding: var(--s6) 0;
-  }
-  .numbers {
-    gap: var(--s6);
   }
   .stats {
     margin: var(--s4) 0;
@@ -193,16 +176,13 @@
   .stats > div {
     font-size: var(--fs16);
   }
-  .evidence {
-    padding: var(--s2) 0 20px;
-  }
   summary {
     font-size: var(--fs16);
   }
   footer .wrap {
     align-items: start;
     flex-direction: column;
-    padding: 28px 0;
+    padding: 16px 0;
     gap: var(--s1);
   }
   footer button {
@@ -224,18 +204,25 @@
   }
 
   .hero.active {
-    padding-top: 8px;
+    padding: 4px 0;
   }
-  .active .intro > :not(.picker),
-  .active .doorArea > :is(.memo, .source) {
+  .active .intro > :not(.placeMemo),
+  .active .picker small,
+  .active .placeMemo::before {
     display: none;
   }
-  .active .doorArea {
-    margin-top: 8px;
+  .active .placeMemo {
+    padding-block: 0;
+    margin: 0;
+  }
+  .active .doorArea,
+  .active .nextRow {
+    margin-top: 4px;
   }
   .active .scene {
-    height: clamp(264px, 80vw, 352px);
+    height: clamp(232px, 73vw, 352px);
   }
+
   .hero .frame {
     inset-inline: 21%;
   }
@@ -247,24 +234,36 @@
     font-size: var(--fs14);
     padding: 12px 12px 0;
   }
-  .intro .proof {
-    margin-bottom: 4px;
+  .placeMemo {
+    padding: 6px 12px 0;
+    margin: 0;
+    line-height: 1.35;
   }
-  .intro .proof summary {
-    letter-spacing: -0.04em;
+  .placeMemo .picker small {
+    line-height: 1.3;
   }
+  .placeMemo .excerpt {
+    margin: 2px 0 0;
+  }
+  .placeMemo .memoOrigin {
+    gap: 0 4px;
+  }
+
   .resultLead {
     order: -2;
   }
   .resultLead .primaryName {
     font-size: var(--fs18);
   }
+  .originalTools {
+    max-width: 100%;
+  }
   .result .tools {
     order: -1;
     align-self: var(--edge);
     width: min(100%, 400px);
   }
-  .tools .actions > * {
+  :is(.tools, .originalTools) .actions > * {
     font-size: var(--fs16);
     gap: 4px;
   }
@@ -306,8 +305,59 @@
   .neighborhood {
     padding-block: 12px 16px;
   }
+  .neighborhood h2,
+  .fresh h2,
+  .findings h2 {
+    font-size: var(--fs20);
+  }
+  .fresh {
+    padding: 12px 0;
+  }
+  .fresh > div {
+    padding-block: 8px;
+  }
+  .findings {
+    padding-block: 16px;
+  }
+  .findings details {
+    margin-top: 8px;
+  }
+  .findings .proof summary {
+    gap: 4px;
+    letter-spacing: -0.04em;
+  }
+  .findings .proof {
+    margin-bottom: 4px;
+  }
+  .findings .questionOrigin {
+    display: flex;
+  }
+  .findings .numbers p {
+    margin-block: 4px;
+  }
+  .findings .fact {
+    margin-top: 8px;
+  }
+  .findings blockquote {
+    margin: 8px 0;
+  }
+  .findings .numbers {
+    gap: 12px;
+  }
+  .findings .stats {
+    margin: 8px 0;
+  }
+  .evidence {
+    padding-block: 4px;
+  }
+  .notice {
+    margin: 4px 0;
+  }
+  .townList {
+    padding-block: 8px;
+  }
   .townPicker {
-    margin-bottom: 20px;
+    margin-bottom: 4px;
   }
   .townPicker button {
     flex: 1 0 auto;
@@ -375,7 +425,7 @@
   .nextRow .next {
     padding-inline: 12px;
   }
-  .tools .actions > :not(:first-child) svg {
+  :is(.tools, .originalTools) .actions > :not(:first-child) svg {
     display: none;
   }
   .actions > * {
@@ -413,10 +463,16 @@
     padding: 8px;
   }
   .hero.active .scene {
-    height: 264px;
+    height: 232px;
   }
-  .hero.active .picker small {
-    display: none;
+  .resultLead small {
+    line-height: 1.35;
+  }
+  .result .tools:has(.nearDetail) {
+    padding-top: 4px;
+  }
+  .result .actions {
+    margin-top: 4px;
   }
 }
 @media (max-width: 340px) {

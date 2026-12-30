@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { mapUrl, townPath } from "@/lib/core";
-import { oldRecord } from "@/lib/measurement";
+import { oldRecord, yearRange } from "@/lib/measurement";
 import type { Town } from "@/lib/towns";
 import { reduce } from "./Doors";
 import { KnockSound, playKnock } from "./KnockSound";
@@ -87,17 +87,18 @@ function Doors({
       >
         {Array.from({ length: yes }, (_, i) => {
           if (!played) return <i key={i} />;
-          if (i >= known) return <i className="unlisted" key={i} />;
-          const before = Math.floor((i * men) / known);
-          if (Math.floor(((i + 1) * men) / known) === before)
-            return <i key={i} />;
-          const lag = 240 + Math.round((800 * before) / Math.max(men - 1, 1));
+          const open =
+            i < known &&
+            Math.floor(((i + 1) * men) / known) > Math.floor((i * men) / known);
+          const lag = 200 + Math.round((800 * i) / Math.max(yes - 1, 1));
           return (
             <i
               key={i}
-              className="answered"
+              className={open ? "answered" : i >= known ? "unlisted" : "women"}
               style={{ "--lag": lag + "ms" } as CSSProperties}
-            />
+            >
+              {!open && <span>{i >= known ? "?" : "여"}</span>}
+            </i>
           );
         })}
       </div>
@@ -123,9 +124,12 @@ export function TownWall(town: Totals) {
       clearTimeout(timer);
     };
   }, [waiting, round, men]);
-  const result = men
-    ? `${yes}곳을 두드리니 남자화장실 ${men}곳이 대답했어요`
-    : `${yes}곳을 두드렸지만 대답한 남자화장실은 0곳`;
+  const old = oldRecord(earliest)
+    ? town.dates.reduce(
+        (sum, { date, count }) => sum + (oldRecord(date) ? count : 0),
+        0,
+      )
+    : 0;
   return (
     <section className="townIntro">
       <h1>{name}</h1>
@@ -134,16 +138,31 @@ export function TownWall(town: Totals) {
         <strong>기저귀 교환대 기록은 {yes}곳</strong>이에요.
       </p>
       <div className="townStage">
-        {yes > 0 && <Doors key={round} {...town} played={round > 0} />}
+        {yes > 0 && (
+          <div className="wallFigure">
+            <Doors key={round} {...town} played={round > 0} />
+            <small>
+              문 하나가 기록 한 곳이에요. 자리는 실제 위치와 관계없어요.
+            </small>
+          </div>
+        )}
         <div className="townAnswer">
           {yes > 0 ? (
             <>
               <h2 aria-live="polite" aria-atomic="true" aria-busy={waiting}>
-                {waiting
-                  ? "똑똑…"
-                  : round
-                    ? result
-                    : "남자화장실에도 교환대가 있을까요?"}
+                {waiting ? (
+                  "똑똑…"
+                ) : round ? (
+                  <>
+                    <strong>{men}곳</strong>
+                    <small>
+                      교환대 기록 {yes}곳 중 남자화장실 ·{" "}
+                      {yearRange(earliest, latest)} 기준
+                    </small>
+                  </>
+                ) : (
+                  "남자화장실에도 교환대가 있을까요?"
+                )}
               </h2>
               <div className="townButtons">
                 <button
@@ -170,12 +189,16 @@ export function TownWall(town: Totals) {
                     남자화장실 {men}곳
                   </span>
                   <span>
-                    <i aria-hidden="true" />
+                    <i className="women" aria-hidden="true">
+                      <span>여</span>
+                    </i>
                     여자화장실에만 {women}곳
                   </span>
                   {unknown > 0 && (
                     <span>
-                      <i className="unlisted" aria-hidden="true" />
+                      <i className="unlisted" aria-hidden="true">
+                        <span>?</span>
+                      </i>
                       위치 미기재 {unknown}곳
                     </span>
                   )}
@@ -195,9 +218,11 @@ export function TownWall(town: Totals) {
             <time>{latest}</time>
           </small>
           <small>
-            {oldRecord(latest)
-              ? "자료가 1년 넘었어요."
-              : "지금은 다를 수 있어요."}{" "}
+            {old === town.total
+              ? "이 동네 기록은 모두 1년이 넘었어요."
+              : old > 0
+                ? `공중화장실 자료에 1년 넘은 기록 ${old}곳이 섞여 있어요.`
+                : "지금은 다를 수 있어요."}{" "}
             가기 전에 전화로 확인해 보세요.
           </small>
           <TownActions {...town} />

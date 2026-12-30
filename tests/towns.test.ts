@@ -29,6 +29,10 @@ test("전국 관할코드별 화장실 기록과 교환대 위치를 검산한�
   );
   for (const t of towns) {
     assert.equal(t.yes, t.men + t.women + t.unknown, t.name);
+    assert.equal(
+      t.dates.reduce((n, k) => n + k.count, 0),
+      t.total,
+    );
     assert.equal(t.rooms.length, t.men, t.name);
     assert.ok(t.total >= t.yes && t.earliest <= t.latest);
     for (const r of t.rooms) {
