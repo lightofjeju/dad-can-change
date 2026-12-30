@@ -235,3 +235,43 @@ test("넓은 화면 복도에서 이름표를 눌러도 초점이 남는다", as
   await expect(plate).toBeFocused();
   await expect(scene).toHaveAttribute("aria-expanded", "true");
 });
+test("휴대폰에서 빠르고 비스듬하게 밀어도 문이 열리고, 위아래로는 화면이 넘어간다", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  // 실제 손가락처럼 브라우저의 화면 넘기기 판단을 거치는 입력을 보낸다.
+  const swipe = async (dx: number, dy: number, speed: number) => {
+    const box = (await page.locator(".scene").first().boundingBox())!;
+    await cdp.send("Input.synthesizeScrollGesture", {
+      x: Math.round(box.x + box.width * 0.62),
+      y: Math.round(box.y + box.height * 0.68),
+      xDistance: dx,
+      yDistance: dy,
+      speed,
+      gestureSourceType: "touch",
+      preventFling: true,
+    });
+  };
+  for (const [dx, dy, speed] of [
+    [-130, 0, 800],
+    [-130, 8, 3000],
+    [-130, 40, 1200],
+    [-130, -40, 1200],
+  ]) {
+    await page.goto("/");
+    await page.locator(".scene").first().waitFor();
+    await swipe(dx, dy, speed);
+    await expect(page.locator(".scene").first()).toHaveClass(/open/);
+  }
+  await page.goto("/");
+  await swipe(0, -300, 1200);
+  await expect(page.locator(".scene").first()).not.toHaveClass(/open/);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  await context.close();
+});

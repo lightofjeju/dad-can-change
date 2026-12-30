@@ -113,7 +113,38 @@ export function Door({
 }) {
   const [drag, move] = useState(0);
   const start = useRef<number | null>(null),
-    skip = useRef(false);
+    skip = useRef(false),
+    button = useRef<HTMLButtonElement>(null);
+  // 휴대폰 브라우저는 빠르거나 비스듬한 밀기를 화면 넘기기로 가로챈다.
+  // 옆으로 미는 손짓이면 첫 움직임에서 막고, 위아래로 넘기기는 그대로 둔다.
+  // 복도에서는 옆으로 넘겨야 하므로 노란 손잡이에서 시작한 때만 막는다.
+  useEffect(() => {
+    const el = button.current;
+    if (!el || open) return;
+    let from: { x: number; y: number } | null = null;
+    let push: boolean | null = null;
+    const down = (e: TouchEvent) => {
+      const grip = (e.target as Element).closest?.(".prompt");
+      push = null;
+      from =
+        e.touches.length === 1 && (!hall || grip)
+          ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+          : null;
+    };
+    const slide = (e: TouchEvent) => {
+      if (!from) return;
+      push ??=
+        Math.abs(e.touches[0].clientX - from.x) >
+        Math.abs(e.touches[0].clientY - from.y);
+      if (push && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener("touchstart", down, { passive: true });
+    el.addEventListener("touchmove", slide, { passive: false });
+    return () => {
+      el.removeEventListener("touchstart", down);
+      el.removeEventListener("touchmove", slide);
+    };
+  }, [open, hall]);
   const id = encodeURIComponent(name).replaceAll("%", "_");
   function reset() {
     start.current = null;
@@ -121,6 +152,7 @@ export function Door({
   }
   return (
     <button
+      ref={button}
       className={"scene" + (open ? " open" : "")}
       aria-expanded={open}
       aria-controls={hall ? undefined : "result"}
