@@ -26,6 +26,8 @@ export type Entry = {
 };
 type Panel = "search" | "saved" | "questions" | "regions";
 type Settings = {
+  region: string;
+  ready: boolean;
   arm: string;
   setArm: (a: string) => void;
   show: (p: Panel) => void;
@@ -60,6 +62,8 @@ export function Shell({
   regions: string[];
   children: ReactNode;
 }) {
+  const [region, remember] = useState(""),
+    [ready, loaded] = useState(false);
   const [arm, set] = useState("left"),
     [list, change] = useState<string[]>([]),
     [panel, pick] = useState<Panel>("search"),
@@ -68,6 +72,7 @@ export function Shell({
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     try {
+      remember(localStorage.getItem("region") || "");
       if (localStorage.getItem("arm") === "right") set("right");
       const data = JSON.parse(localStorage.getItem("weekend") || "[]");
       if (Array.isArray(data))
@@ -75,6 +80,7 @@ export function Shell({
     } catch {
       warn(true);
     }
+    loaded(true);
   }, [entries]);
   function show(p: Panel) {
     pick(p);
@@ -101,12 +107,15 @@ export function Shell({
       ? list.includes(e.name)
       : [e.name, e.region, ...e.aliases].some(match),
   );
+  const preferred = (a: string, b: string) =>
+    Number(b === region) - Number(a === region);
+  hits.sort((a, b) => preferred(a.region, b.region));
   const more =
     panel === "search" && query.trim()
       ? unchecked.filter((e) => match(e.name))
       : [];
   return (
-    <Context.Provider value={{ arm, setArm, list, save, show }}>
+    <Context.Provider value={{ region, ready, arm, setArm, list, save, show }}>
       <div data-arm={arm}>
         <header>
           <div className="wrap bar">
@@ -182,11 +191,19 @@ export function Shell({
               )}
             </div>
             {panel === "regions" ? (
-              regions.filter(match).map((r) => (
-                <a key={r} className="row" href={regionPath(r)}>
-                  {r}
-                </a>
-              ))
+              regions
+                .filter(match)
+                .sort(preferred)
+                .map((r) => (
+                  <a
+                    key={r}
+                    className="row"
+                    onClick={() => write("region", r)}
+                    href={regionPath(r)}
+                  >
+                    {r}
+                  </a>
+                ))
             ) : panel === "questions" ? (
               questions
                 .filter((q) => match(q.text))
@@ -210,10 +227,13 @@ export function Shell({
                 {hits.map((e) => (
                   <div className="hit" key={e.name}>
                     <a href={pathFor(e.name)}>
-                      <strong>{e.name}</strong>
-                      <small>
-                        {e.region} · {compact[e.kind]}
-                      </small>
+                      <MiniDoor kind={e.kind} />
+                      <span>
+                        <strong>{e.name}</strong>
+                        <small>
+                          {e.region} · {compact[e.kind]}
+                        </small>
+                      </span>
                     </a>
                     <div>
                       <Source {...e} />
@@ -228,7 +248,10 @@ export function Shell({
                     <h3>아직 확인하지 못한 곳</h3>
                     {more.map((e) => (
                       <div key={e.name} className="hit">
-                        <a href={mapUrl(e.name)}>{e.name}</a>
+                        <a href={mapUrl(e.name)}>
+                          <MiniDoor kind="unknown" />
+                          {e.name}
+                        </a>
                         <Source {...e} />
                       </div>
                     ))}
@@ -266,5 +289,45 @@ export function Arms() {
         ))}
       </div>
     </div>
+  );
+}
+export function MiniDoor({ kind }: { kind: Kind }) {
+  return (
+    <svg
+      className="mini"
+      width="36"
+      height="48"
+      viewBox="0 0 36 48"
+      aria-hidden="true"
+    >
+      <path d="M2 46V3h32v43" fill="#e4efe8" stroke="#15534f" strokeWidth="3" />
+      <path d="M3 4L13 8V42L3 45Z" fill="#268c83" stroke="#15534f" />
+      <circle cx="10" cy="26" r="1.8" fill="#ffcf54" />
+      <rect
+        x="16"
+        y="16"
+        width="13"
+        height="12"
+        rx="2"
+        fill="#fffcf5"
+        stroke="#142f47"
+        strokeDasharray={kind === "men" ? "none" : "2 2"}
+      />
+      {kind === "men" ? (
+        <path d="M15 26h15v4H15z" fill="#00665f" />
+      ) : (
+        <text x="22.5" y="25" textAnchor="middle" fontSize="10" fill="#142f47">
+          {kind === "women" ? "여" : kind === "unknown" ? "?" : "–"}
+        </text>
+      )}
+    </svg>
+  );
+}
+export function FindPlace() {
+  const { show } = useContext(Context);
+  return (
+    <button className="link" onClick={() => show("search")}>
+      장소 찾기
+    </button>
   );
 }

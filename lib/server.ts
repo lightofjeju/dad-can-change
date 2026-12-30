@@ -34,7 +34,7 @@ function weekly(week: string, rows?: Question[]) {
       if (!rows) throw Error("저장 전");
       return rows;
     },
-    ["week-v1", week],
+    ["week-v2", week],
     { revalidate: 35 * 86400 },
   )();
 }
@@ -82,7 +82,7 @@ export const edition = cache(async (): Promise<Read<Question[]>> => {
           }
           return data;
         },
-        ["trip-v1", hour],
+        ["trip-v2", hour],
         { revalidate: 3600 },
       )(),
     )

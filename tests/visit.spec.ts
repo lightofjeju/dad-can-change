@@ -16,8 +16,19 @@ for (const width of [360, 390, 768, 1280])
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
-    await page.screenshot({ path: ".cache/view" + width + ".png" });
+    await page.screenshot({
+      path: test.info().outputPath("view" + width + ".png"),
+    });
+    await expect(page.locator(".lead")).toContainText(
+      "128곳 중 남자화장실에도 교환대 기록이 있는 곳은 46곳",
+    );
+    await expect(page.locator(".memo")).toContainText("Gemini");
+    await expect(page.locator(".fresh .mini")).toHaveCount(15);
+    const ticks = await page.locator(".ticks").boundingBox(),
+      label = await page.locator(".promptText").boundingBox();
+    expect(ticks!.x + ticks!.width).toBeLessThanOrEqual(label!.x);
     const door = page.getByRole("button", { name: /밀어서/ });
+    await door.scrollIntoViewIfNeeded();
     const box = (await door.boundingBox())!;
     const x = box.x + box.width * 0.42,
       y = box.y + box.height * 0.64;
@@ -26,8 +37,14 @@ for (const width of [360, 390, 768, 1280])
     await page.mouse.move(x + 100, y, { steps: 6 });
     await page.mouse.up();
     await expect(page.locator("#result")).toContainText("방문자센터");
+    await expect(page.locator("#result .answerCount")).toContainText(
+      "15편 중 남자화장실이나 교환대를 말한 답은 0편",
+    );
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
     await page.waitForTimeout(1200);
-    await page.screenshot({ path: ".cache/open" + width + ".png" });
+    await page.screenshot({
+      path: test.info().outputPath("open" + width + ".png"),
+    });
     await expect(page.getByText(/라라쥬 동물원/).first()).toBeVisible();
   });
 test("아이 안은 팔과 이번 주말 목록 유지", async ({ page }) => {
@@ -37,6 +54,11 @@ test("아이 안은 팔과 이번 주말 목록 유지", async ({ page }) => {
   const right = (await save.boundingBox())!.x;
   await page.getByRole("button", { name: "오른팔" }).tap();
   expect((await save.boundingBox())!.x).toBeLessThan(right - 40);
+  await page.locator(".scene").tap();
+  const ticks = (await page.locator(".ticks").boundingBox())!;
+  const label = (await page.locator(".promptText").boundingBox())!;
+  expect(ticks.x).toBeGreaterThanOrEqual(label.x + label.width);
+  await page.locator(".scene").tap();
   await save.tap();
   await page.reload();
   await expect(page.getByRole("button", { name: "오른팔" })).toHaveAttribute(
@@ -55,6 +77,7 @@ test("검색과 대안, 복사, 길찾기", async ({ page, context }) => {
   await page.getByRole("searchbox").fill("경주월드");
   await page.getByRole("link", { name: /경주월드/ }).tap();
   await page.getByRole("button", { name: /밀어서/ }).tap();
+  await expect(page.locator(".paper")).toContainText("여자화장실에만");
   const result = page.locator("#result");
   await expect(result).toContainText("여자화장실에만");
   await expect(result.locator(".alternative").first()).toContainText(
@@ -86,4 +109,68 @@ test("키보드와 움직임 줄이기, 달력", async ({ page }) => {
   const file = await download;
   expect(file.suggestedFilename()).toBe("서울숲.ics");
   expect(readFileSync(await file.path(), "utf8")).toContain("T010000Z");
+});
+test("복도에서 여러 문을 열고 이름표로 이동한 뒤 지역 복원", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: /장소 변경/ }).tap();
+  await page.getByRole("button", { name: "지역", exact: true }).tap();
+  const area = "경상북도 경주시";
+  await page.getByRole("link", { name: area, exact: true }).tap();
+  const hall = page.locator(".hall");
+  const doors = hall.locator(".scene");
+  await doors.first().press("Enter");
+  await doors.first().press("ArrowRight");
+  await expect(doors.nth(1)).toBeFocused();
+  await doors.nth(1).press("Space");
+  await expect(hall.locator(".open")).toHaveCount(2);
+  await expect(hall.locator(".door").first()).toHaveCSS(
+    "transition-duration",
+    "0s",
+  );
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);
+  const first = await hall.locator(".plate").first().innerText();
+  const link = hall.locator("a.plate").nth(1);
+  const name = await link.innerText();
+  await link.tap();
+  await expect(page.locator(".picker")).toContainText(name);
+  await page.locator(".next").tap();
+  await expect(page.locator(".picker")).not.toContainText(name);
+  await page.locator(".brand").tap();
+  await expect(page.locator(".picker")).toContainText(first);
+  await page.reload();
+  await expect(page.locator(".picker")).toContainText(area);
+  await page.locator(".picker").tap();
+  await expect(page.locator(".hit").first()).toContainText(area);
+  await expect(page.locator(".hit .mini").first()).toBeVisible();
+});
+test("질문 복도에서 밀기와 옆 문 이동, 잘못된 주소에서 검색", async ({
+  page,
+}) => {
+  await page.goto("/q/places-best-general");
+  const hall = page.locator(".hall");
+  const grip = hall.locator(".prompt").first();
+  await grip.scrollIntoViewIfNeeded();
+  const box = (await grip.boundingBox())!;
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 72, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(hall.locator(".open")).toHaveCount(1);
+  await hall.getByRole("button", { name: "다음 문" }).tap();
+  await expect
+    .poll(() => hall.locator("ul").evaluate((el) => el.scrollLeft))
+    .toBeGreaterThan(0);
+  await expect(hall.locator("a.plate")).toHaveCount(1);
+  await page.goto("/p/없는장소");
+  await expect(
+    page.getByRole("heading", { name: "페이지를 찾을 수 없어요" }),
+  ).toBeVisible();
+  await page.locator("main").getByRole("button", { name: "장소 찾기" }).tap();
+  await expect(page.getByRole("dialog")).toBeVisible();
 });

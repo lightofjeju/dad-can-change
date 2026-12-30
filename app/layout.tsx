@@ -38,7 +38,14 @@ export default async function Layout({
     ).values(),
   ];
   return (
-    <html lang="ko">
+    <html lang="ko" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(location.pathname==='/'&&localStorage.getItem('region'))document.documentElement.dataset.returning='true'}catch{}`,
+          }}
+        />
+      </head>
       <body>
         <Shell
           entries={entries}

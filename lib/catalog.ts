@@ -2,7 +2,13 @@ import data from "../data/places.json";
 import questions from "../data/questions.json";
 import areas from "../data/areas.json";
 import totals from "../data/national.json";
-import { priority, type Place, type Room, type Question } from "./core";
+import {
+  priority,
+  type Referral,
+  type Place,
+  type Room,
+  type Question,
+} from "./core";
 export const places = data as Place[];
 export const saved: Question[] = questions;
 export const national = totals;
@@ -24,4 +30,64 @@ export function alternatives(p: Place) {
   return [...local, ...(areas as Record<string, Room[]>)[p.region]].sort(
     (a, b) => priority(p.rooms, a) - priority(p.rooms, b),
   );
+}
+export function evidence(p: Place, rows: Question[]): Referral {
+  const refs = references(p, rows);
+  const hits = refs
+    .flatMap((q) =>
+      q.answers
+        .filter((a) => a.names.some((n) => lookup.get(n) === p))
+        .map((a) => ({ q, a })),
+    )
+    .sort((x, y) => y.q.week.localeCompare(x.q.week) || y.a.time - x.a.time);
+  const q = refs[0],
+    latest = hits.find((h) => h.q.week === q?.week);
+  const a = latest?.a,
+    origin = latest?.q ?? q;
+  return {
+    slug: origin?.slug ?? "",
+    week: origin?.week ?? "",
+    text: origin?.text ?? "",
+    total: hits.length,
+    mentioned: hits.filter((h) => h.a.mentioned).length,
+    model: a?.model ?? "",
+    quote: a?.model
+      ? (a.names
+          .filter((n) => lookup.get(n) === p)
+          .map((n) => a.lines[n])
+          .find(Boolean) ?? "")
+      : "",
+  };
+}
+export function newcomers(rows: Question[]) {
+  const weeks = [...new Set(rows.map((q) => q.week))].sort().slice(-4);
+  if (
+    weeks.length !== 4 ||
+    Date.parse(weeks[3]) - Date.parse(weeks[0]) !== 21 * 86400000
+  )
+    return [];
+  const latest = weeks[3];
+  return places.filter((p) => {
+    const refs = references(
+      p,
+      rows.filter((q) => weeks.includes(q.week)),
+    );
+    return refs.length && refs.every((q) => q.week === latest);
+  });
+}
+export function nextPlace(p: Place, rows: Question[]) {
+  function next(group: Place[]) {
+    return group.length > 1
+      ? group[(group.indexOf(p) + 1) % group.length]
+      : undefined;
+  }
+  const local = next(places.filter((other) => other.region === p.region));
+  if (local) return local;
+  for (const slug of new Set(references(p, rows).map((q) => q.slug))) {
+    const group = rows.filter((q) => q.slug === slug);
+    const other = next(
+      places.filter((place) => references(place, group).length),
+    );
+    if (other) return other;
+  }
 }

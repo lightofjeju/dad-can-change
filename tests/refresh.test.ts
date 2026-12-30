@@ -45,7 +45,11 @@ test("새 주를 추가하고 가장 오래된 주만 제외", async () => {
                 question: q,
                 week_start: week,
                 responses: [
-                  { response_text: "추천", entities: [{ name: "새 장소" }] },
+                  {
+                    model_id: "new-model",
+                    response_text: "**서울숲**에는 남자화장실이 있어요.[2]",
+                    entities: [{ name: "새 장소" }, { name: "서울숲" }],
+                  },
                 ],
               })),
           },
@@ -55,6 +59,11 @@ test("새 주를 추가하고 가장 오래된 주만 제외", async () => {
   assert.equal(
     x.value.some((q) => q.week === "2026-12-06"),
     false,
+  );
+  const answer = x.value.at(-1)!.answers[0];
+  assert.deepEqual(
+    [answer.model, answer.lines["서울숲"], answer.mentioned],
+    ["new-model", "서울숲에는 남자화장실이 있어요.", true],
   );
   assert.equal(x.value.at(-1)?.names[0], "새 장소");
 });

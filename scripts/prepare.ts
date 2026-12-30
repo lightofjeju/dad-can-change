@@ -1,3 +1,4 @@
+import { aliases } from "../lib/names";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { room, summarize, type Raw, type Result, type Room } from "../lib/core";
@@ -29,7 +30,7 @@ const saved = rows.map(([s, w, x]) => {
   )
     throw Error(s + w);
   seen.add(s + w);
-  return summarize(x);
+  return summarize(x, aliases);
 });
 const raw: Raw[] = load("toilets");
 const all = new Map(raw.map((t) => [t.MNG_NO, room(t)]));

@@ -1,8 +1,8 @@
 "use client";
 import { useState, useEffect, useContext, useRef, type ReactNode } from "react";
-import { Context, Arms, Source } from "./Shell";
+import { Context, Arms } from "./Shell";
 import { Icon } from "./icons";
-import { Scene } from "./Scene";
+import { Count, Door, Memo, reduce } from "./Doors";
 import { calendar } from "@/lib/calendar";
 import {
   labels,
@@ -11,6 +11,8 @@ import {
   priority,
   regionPath,
   pathFor,
+  source,
+  type Referral,
   type Place,
   type Room,
 } from "@/lib/core";
@@ -54,13 +56,113 @@ export function Details({ room: r }: { room: Room }) {
           : labels[r.kind]}
       </p>
       <small>
-        행정안전부 기준일 {r.date} · {r.agency} {r.phone || "연락처 미기재"}
+        행정안전부 기준일 {r.date} · {r.agency}{" "}
+        <span className="phone">{r.phone || "연락처 미기재"}</span>
       </small>
       {old && (
         <small className="old">
-          자료가 1년 넘었어요. 방문 전에 전화로 확인하세요.
+          자료가 1년 넘었어요.{" "}
+          {r.phone
+            ? "방문 전에 전화로 확인하세요."
+            : "지도에서 연락처를 찾아 확인하세요."}
         </small>
       )}
+    </div>
+  );
+}
+export type Citation = Pick<Referral, "slug" | "text" | "week">;
+export function Citations({ rows }: { rows: Citation[] }) {
+  return (
+    <div>
+      {[...new Set(rows.map((q) => q.slug))].map((slug) => {
+        const all = rows
+          .filter((q) => q.slug === slug)
+          .sort((a, b) => b.week.localeCompare(a.week));
+        return (
+          <div className="citation dates" key={slug}>
+            <a href={"/q/" + slug}>{all[0].text}</a>
+            <div>
+              {all.map((q) => (
+                <a
+                  key={q.week}
+                  className="source"
+                  href={source(slug)}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={"GenRank · " + q.week + " 측정 주"}
+                  aria-label={q.text + " GenRank · " + q.week + " 측정 주"}
+                >
+                  {q.week.slice(5).replace("-", ".")}
+                </a>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+export type DestinationData = {
+  place: Place;
+  other: Room[];
+  referral: Referral;
+  refs: Citation[];
+  next: string;
+  notice: string;
+};
+export function Start({
+  initial,
+  choices,
+  lead,
+}: {
+  initial: DestinationData;
+  choices?: DestinationData[];
+  lead?: string;
+}) {
+  const { region, ready } = useContext(Context);
+  const current = choices?.find((d) => d.place.region === region) ?? initial;
+  const { place: p, refs, notice } = current;
+  return (
+    <div className={choices && !ready ? "pendingHome" : undefined}>
+      <Visit key={p.name} {...current} lead={lead}>
+        <div className="wrap evidence">
+          <details open={!choices}>
+            <summary>
+              {p.name} · 화장실 {p.rooms.length}곳의 기록
+            </summary>
+            <p>
+              {labels[primary(p.rooms).kind]} ·{" "}
+              <a className="link" href={regionPath(p.region)}>
+                {p.region}
+              </a>
+            </p>
+            <div className="records">
+              {p.rooms.map((r) => (
+                <div key={r.id} className="alternative">
+                  <Details room={r} />
+                  <Directions room={r} />
+                </div>
+              ))}
+            </div>
+            {refs.length ? (
+              <>
+                <small>GenRank 질문별 측정 주 · 월.일</small>
+                <Citations rows={refs} />
+              </>
+            ) : (
+              <p>최근 측정 주에는 이 장소의 추천 기록이 없어요.</p>
+            )}
+          </details>
+          <p className="notice">
+            {notice}
+            {choices && (
+              <a className="link" href={pathFor(p.name)}>
+                {p.name} 상세 보기
+              </a>
+            )}
+          </p>
+        </div>
+      </Visit>
     </div>
   );
 }
@@ -68,25 +170,24 @@ export function Visit({
   place: p,
   other,
   referral,
+  next,
+  lead,
   children,
 }: {
   place: Place;
   other: Room[];
-  referral: { slug: string; week: string };
+  referral: Referral;
+  next: string;
+  lead?: string;
   children: ReactNode;
 }) {
   const r = primary(p.rooms);
   const { show, list, save } = useContext(Context);
   const [open, setOpen] = useState(false),
-    [drag, move] = useState(0),
     [message, say] = useState(""),
     [manual, text] = useState("");
-  const start = useRef<number | null>(null),
-    skip = useRef(false),
-    result = useRef<HTMLDivElement>(null);
-  const reduce = () =>
-    typeof matchMedia === "function" &&
-    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const result = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement>(null);
   const saved = list.includes(p.name);
   function toggle() {
     if (open) {
@@ -99,10 +200,15 @@ export function Visit({
       const el = result.current;
       if (el && el.getBoundingClientRect().top > innerHeight - 380)
         window.scrollTo({
+          // 결과를 끌어올려도 열린 문 안의 안내지는 남겨 둔다.
           top:
-            el.getBoundingClientRect().top +
-            scrollY -
-            Math.min(300, innerHeight * 0.37),
+            scrollY +
+            Math.min(
+              el.getBoundingClientRect().top -
+                Math.min(300, innerHeight * 0.37),
+              (area.current?.querySelector(".scene")?.getBoundingClientRect()
+                .top ?? 0) - 8,
+            ),
           behavior: reduce() ? "instant" : "smooth",
         });
     });
@@ -156,8 +262,8 @@ export function Visit({
             <em>갈 수 있을까?</em>
           </h1>
           <p className="lead">
-            AI가 추천한 나들이 장소에서
-            <br className="wide" /> 남자화장실에 교환대가 있는지 확인하세요.
+            {lead ??
+              "AI가 추천한 나들이 장소에서 남자화장실에 교환대가 있는지 확인하세요."}
           </p>
           <button className="picker" onClick={() => show("search")}>
             <Icon name="pin" size={28} />
@@ -169,51 +275,16 @@ export function Visit({
               장소 변경 <Icon name="down" size={18} />
             </span>
           </button>
-          <Source {...referral} />
         </div>
-        <button
-          className={"scene" + (open ? " open" : "")}
-          aria-expanded={open}
-          aria-controls="result"
-          aria-label={open ? "문 닫기" : "남자화장실 문 밀어서 열기"}
-          onPointerDown={(e) => {
-            skip.current = false;
-            if (open) return;
-            start.current = e.clientX;
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            if (start.current !== null && !reduce())
-              move(
-                Math.min(
-                  1,
-                  Math.abs(e.clientX - start.current) /
-                    (e.currentTarget.clientWidth * 0.55),
-                ),
-              );
-          }}
-          onPointerCancel={() => {
-            start.current = null;
-            move(0);
-          }}
-          onPointerUp={(e) => {
-            if (
-              start.current !== null &&
-              Math.abs(e.clientX - start.current) > 28
-            ) {
-              skip.current = true;
-              toggle();
-            }
-            start.current = null;
-            move(0);
-          }}
-          onClick={(e) => {
-            if (!skip.current || !e.detail) toggle();
-            skip.current = false;
-          }}
-        >
-          <Scene open={open} available={r.kind === "men"} drag={drag} />
-        </button>
+        <div className="doorArea" ref={area}>
+          <Memo info={referral} />
+          <Door name={p.name} kind={r.kind} open={open} toggle={toggle} />
+          <div className="nextRow">
+            <a className="next" href={next}>
+              다음 문
+            </a>
+          </div>
+        </div>
         <Arms />
       </section>
       <div id="result" ref={result} className="wrap" aria-live="polite">
@@ -221,10 +292,15 @@ export function Visit({
           <section className="result">
             <div>
               <h2>{labels[r.kind]}</h2>
+              <Count info={referral} />
               <Details room={r} />
-              <p className="note">
-                스타필드 같은 곳은 화장실 밖에 유아휴게실이 따로 있을 수 있어요.
-              </p>
+              {/(몰|스타필드|아울렛|스퀘어원|디큐브시티|트리플 스트리트|테마파크|경주월드|서울랜드|벡스코|한국잡월드|스파비스|국립.*관|세종문화회관)/.test(
+                p.name,
+              ) && (
+                <p className="note">
+                  큰 시설은 화장실 밖에 유아휴게실이 따로 있을 수 있어요.
+                </p>
+              )}
             </div>
             <div className="tools">
               <Directions room={r} />

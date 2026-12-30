@@ -1,3 +1,4 @@
+import { aliases } from "./names";
 import {
   room,
   summarize,
@@ -151,7 +152,7 @@ export async function update(
         !r.question.text?.trim()
       )
         continue;
-      const q = summarize(r);
+      const q = summarize(r, aliases);
       if (q.total && q.names.length) fresh.set(q.slug, q);
     }
     if (fresh.size !== slugs.length) throw "empty";
