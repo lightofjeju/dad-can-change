@@ -8,5 +8,5 @@ test-results/
 playwright-report/
 .vercel/
 .DS_Store
-
-dad-can-change.bundle
+.envrc
+.vercel
