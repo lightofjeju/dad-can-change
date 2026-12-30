@@ -41,19 +41,22 @@ export function Proof({
   rows: Citation[];
   overall?: boolean;
 }) {
-  const { weeks, count } = period(rows);
+  const { weeks, latest, partial } = period(rows);
   if (!weeks.length) return null;
   return (
     <details className="proof">
       <summary>
         <small>
-          측정 주{" "}
-          {weeks
-            .map((w, i) =>
-              i && weeks[i - 1].slice(0, 4) === w.slice(0, 4) ? w.slice(5) : w,
-            )
-            .join(", ")}
-          {overall && <> · 최신 주 질문 {count}개 기준 · 공중화장실 저장본</>}
+          {overall
+            ? `GenRank ${weeks.length}주 측정(${latest}까지)${partial} · `
+            : "측정 주 " +
+              weeks
+                .map((w, i) =>
+                  i && weeks[i - 1].slice(0, 4) === w.slice(0, 4)
+                    ? w.slice(5)
+                    : w,
+                )
+                .join(", ")}
         </small>
         <span>근거 질문 보기</span>
       </summary>
@@ -270,7 +273,7 @@ export function Hall({
       <div className="between">
         <p>
           <strong>
-            연 문 {opened.length} / {items.length}
+            {items.length}곳 중 {opened.length}곳 열었어요
           </strong>
           <br />
           {items.length > 1 ? "옆으로 넘겨 보세요. " : ""}노란 단추를 밀고

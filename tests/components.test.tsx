@@ -14,7 +14,7 @@ import {
 } from "../lib/catalog";
 import { classify } from "../lib/core";
 import { Shell } from "../app/Shell";
-import { Hall, Memo } from "../app/Doors";
+import { Hall, Memo, Proof } from "../app/Doors";
 import { Visit, Start, Details, ShareFact } from "../app/Visit";
 
 const { window: w } = new JSDOM("<html lang='ko'><body></body></html>", {
@@ -126,6 +126,25 @@ test("여자화장실만 기록된 장소의 대안, 전화, 복사, 공유", as
   await ui.findByText(/주소를 복사했어요/);
   assert.match(clipboard, /\/p\//);
 });
+test("대릉원 쪽지와 벽 안내지, 첫 대안 이름과 이동 위치", () => {
+  const ui = screen("대릉원");
+  assert.match(ui.container.querySelector(".memo q")!.textContent!, /대릉원/);
+  fireEvent.click(ui.getByRole("button", { name: /밀어서/ }));
+  assert.match(
+    ui.container.querySelector(".paper")!.textContent!,
+    /여자화장실에만\n기록이 있어요/,
+  );
+  const link = ui.container.querySelector(".nearest a")!;
+  assert.equal(link.getAttribute("href"), "#alternatives");
+  assert.equal(
+    link.querySelector("strong")!.textContent,
+    "숭혜전 소공원 화장실",
+  );
+  assert.equal(
+    ui.container.querySelector("#alternatives + .alternative h3")!.textContent,
+    "숭혜전 소공원 화장실",
+  );
+});
 test("설치 기록도 대안도 없을 때 유아휴게실 검색", () => {
   const ui = screen("1100고지");
   fireEvent.click(ui.getByRole("button", { name: /밀어서/ }));
@@ -144,16 +163,16 @@ test("복도는 문을 따로 열고 이름표에서 이동한다", () => {
   const ui = render(<Hall items={items} region="서울특별시 성동구" />);
   assert.equal(localStorage.getItem("region"), "서울특별시 성동구");
   assert.equal(ui.container.querySelectorAll("a.plate:not([role])").length, 0);
-  assert.ok(ui.getByText("연 문 0 / 3"));
+  assert.ok(ui.getByText("3곳 중 0곳 열었어요"));
   assert.equal(ui.container.querySelector(".memo"), null);
   const plate = ui.container.querySelector<HTMLElement>(".plate")!;
   plate.focus();
   fireEvent.click(plate);
   assert.equal(document.activeElement, plate);
-  assert.ok(ui.getByText("연 문 1 / 3"));
+  assert.ok(ui.getByText("3곳 중 1곳 열었어요"));
   for (const door of ui.getAllByRole("button", { name: /밀어서/ }))
     fireEvent.click(door);
-  assert.ok(ui.getByText("연 문 3 / 3"));
+  assert.ok(ui.getByText("3곳 중 3곳 열었어요"));
   assert.equal(ui.container.querySelectorAll(".scene.open").length, 3);
   assert.equal(
     ui.getByRole("link", { name: "경주월드" }).getAttribute("href"),
@@ -168,7 +187,7 @@ test("복도는 문을 따로 열고 이름표에서 이동한다", () => {
   assert.equal(ui.container.querySelectorAll(".station").length, 1);
 });
 test("저장한 지역을 첫 화면과 장소 검색에 함께 적용", () => {
-  const data = ["서울숲", "경주월드"].map((name) => {
+  const data = ["전주 한옥마을", "경주월드"].map((name) => {
     const place = places.find((p) => p.name === name)!;
     return {
       place,
@@ -216,13 +235,16 @@ test("질문만 남긴 경우와 오래된 자료의 연락처 안내", () => {
   assert.ok(ui.container.textContent!.includes(info.text));
   assert.ok(!ui.container.textContent!.includes("전화로 확인"));
 });
+test("최신 주에 일부 질문만 받으면 질문 수를 덧붙인다", () => {
+  const ui = render(<Proof rows={saved.slice(0, -1)} overall />);
+  assert.match(
+    ui.container.querySelector("summary")!.textContent!,
+    /질문 13개 기준/,
+  );
+});
 test("서울숲에는 시설 안내 없이 근거 질문과 다음 문 표시", () => {
   const ui = screen("서울숲");
-  assert.ok(
-    ui.container.querySelector(
-      ".doorArea > .sourceDate, .doorArea > .source .sourceDate",
-    ),
-  );
+  assert.ok(ui.container.querySelector(".doorArea .memo .sourceDate"));
   assert.equal(
     ui.getByRole("link", { name: "다음 문" }).getAttribute("href"),
     "/p/서울식물원",
@@ -230,8 +252,8 @@ test("서울숲에는 시설 안내 없이 근거 질문과 다음 문 표시", 
   fireEvent.click(ui.getByRole("button", { name: /밀어서/ }));
   assert.doesNotMatch(ui.container.textContent!, /큰 시설/);
 });
-test("지역을 기억해도 서버 HTML에는 서울숲의 원문과 기록, 질문별 날짜가 남는다", () => {
-  const data = ["서울숲", "경주월드"].map((name) => {
+test("지역을 기억해도 서버 HTML에는 전주 한옥마을의 원문과 기록, 질문별 날짜가 남는다", () => {
+  const data = ["전주 한옥마을", "경주월드"].map((name) => {
     const place = places.find((p) => p.name === name)!;
     return {
       place,
@@ -249,9 +271,9 @@ test("지역을 기억해도 서버 HTML에는 서울숲의 원문과 기록, �
     </Shell>,
   );
   const doc = new JSDOM(html).window.document;
-  assert.match(doc.querySelector(".picker")!.textContent!, /서울숲/);
+  assert.match(doc.querySelector(".picker")!.textContent!, /전주 한옥마을/);
   assert.match(doc.querySelector(".doorArea .source")!.textContent!, /GenRank/);
-  assert.match(doc.querySelector(".records")!.textContent!, /방문자센터/);
+  assert.match(doc.querySelector(".records")!.textContent!, /한옥마을역사관/);
   assert.equal(
     doc.querySelectorAll(".dates").length,
     new Set(data[0].refs.map((q) => q.slug)).size,
@@ -260,7 +282,11 @@ test("지역을 기억해도 서버 HTML에는 서울숲의 원문과 기록, �
     doc.querySelectorAll(".dates .source").length,
     data[0].refs.length,
   );
-  assert.equal(doc.querySelector(".phone")!.textContent, "02-460-2975");
+  assert.ok(
+    Array.from(doc.querySelectorAll(".records .phone")).some(
+      (phone) => phone.textContent === "063-281-5123",
+    ),
+  );
 });
 test("없는 주소와 오류 화면은 한국어로 장소 찾기를 연다", () => {
   for (const Page of [Missing, ErrorPage]) {
@@ -324,7 +350,7 @@ test("기기 공유가 없으면 집계 그림 주소를 복사한다", async ()
     },
   });
   const ui = render(<ShareFact />);
-  fireEvent.click(ui.getByRole("button", { name: "놀라운 사실 공유" }));
+  fireEvent.click(ui.getByRole("button", { name: "이 사실 알리기" }));
   await ui.findByText("공유 그림 주소를 복사했어요.");
   assert.equal(clipboard, location.origin + "/image/fact");
 });

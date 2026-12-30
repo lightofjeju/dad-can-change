@@ -16,8 +16,8 @@ const forest = lookup.get("서울숲")!;
 test("서울숲의 최근 원문과 출처, 다음 문", () => {
   const e = evidence(forest, saved);
   assert.equal(e.total, 15);
-  assert.equal(e.model, "Gemini 3.5 Flash Lite");
-  assert.equal(e.quote, "");
+  assert.equal(e.model, "Google AI 개요");
+  assert.match(e.quote, /^서울숲: 잔디광장/);
   assert.equal(e.week, "2026-12-27");
   assert.equal(e.mentioned, 0);
   assert.equal(nextPlace(forest, saved)?.name, "서울식물원");
@@ -93,7 +93,7 @@ test("링크와 각주 제거, 90자 초과나 제목뿐인 줄은 생략", () =
     "",
   );
 });
-test("별칭 중복과 두 표현을 한 편으로 집계하고 최신 답변에 문장이 없으면 인용 생략", () => {
+test("별칭 중복과 두 표현을 한 편으로 집계하고 같은 주나 앞선 주의 최신 문장을 인용", () => {
   const p = lookup.get("국립과천과학관")!;
   const entities = [{ name: p.name }, { name: p.aliases[0] }];
   const row = summarize({
@@ -117,7 +117,19 @@ test("별칭 중복과 두 표현을 한 편으로 집계하고 최신 답변에
     ],
   });
   const e = evidence(p, [row]);
-  assert.deepEqual([e.total, e.mentioned, e.quote], [2, 1, ""]);
+  assert.deepEqual([e.total, e.mentioned, e.model], [2, 1, "x"]);
+  assert.match(e.quote, /^국립과천과학관에는/);
+  const newer = {
+    ...row,
+    week: "2027-01-10",
+    slug: "b",
+    answers: row.answers.slice(1),
+  };
+  const prior = evidence(p, [newer, row, { ...row, week: "2026-12-27" }]);
+  assert.deepEqual(
+    [prior.week, prior.slug, prior.quote],
+    [row.week, "a", e.quote],
+  );
   const weeks = ["2026-12-13", "2026-12-20", "2026-12-27"].map((week) => ({
     ...row,
     week,
@@ -146,8 +158,12 @@ test("저장본 전체의 쪽지와 새 장소, 지역 밖 다음 문을 대조�
   assert.equal(document.length, 117);
   assert.deepEqual(document.sort(), allLines.sort());
   const notes = places.map((p) => evidence(p, saved)).filter((e) => e.quote);
-  assert.equal(notes.length, 25);
-  assert.equal(evidence(lookup.get("경주월드")!, saved).quote, "");
+  const names = new Set(document.map((line) => line.split(" | ")[0]));
+  assert.equal(notes.length, names.size);
+  for (const name of names) {
+    const note = evidence(lookup.get(name)!, saved);
+    assert.ok(document.includes(name + " | " + note.quote), name);
+  }
   for (const e of notes) {
     assert.ok(e.model && e.week && e.slug);
     assert.ok([...e.quote].length <= 90);

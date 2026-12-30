@@ -1084,6 +1084,19 @@ input {
   font-size: 0.9rem;
   color: var(--teal);
 }
+.intro .proof summary {
+  gap: 0 4px;
+  font-size: 0.875rem;
+  letter-spacing: -0.02em;
+}
+.intro .proof summary small {
+  font-size: inherit;
+}
+@media (min-width: 721px) and (max-width: 770px) {
+  .intro .proof summary {
+    letter-spacing: -0.05em;
+  }
+}
 .proof summary::after {
   content: none;
 }
@@ -1156,7 +1169,12 @@ input {
   color: var(--teal);
 }
 .nearest a {
-  justify-content: start;
+  display: block;
+  font-weight: 400;
+}
+.nearest strong {
+  display: block;
+  font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
 }

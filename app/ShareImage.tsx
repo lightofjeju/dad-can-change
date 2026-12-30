@@ -1,3 +1,4 @@
+import national from "../data/national.json";
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { tally, period } from "@/lib/measurement";
@@ -240,7 +241,7 @@ export async function groupImage(
 ) {
   const stats = tally(items);
   const { total, men } = aggregate(rows);
-  const { weeks, latest, count } = period(rows);
+  const { weeks, latest, partial } = period(rows);
   return new ImageResponse(
     <div
       style={{
@@ -258,7 +259,7 @@ export async function groupImage(
       }}
     >
       <div style={{ fontSize: 28, color: "#00665f" }}>
-        아빠가 갈 곳 · 공중화장실 저장본
+        {`아빠가 갈 곳 · 행정안전부 자료 ${national.received}`}
       </div>
       <div
         style={{
@@ -351,7 +352,7 @@ export async function groupImage(
       </div>
       <div
         style={{ fontSize: 24, color: "#496275" }}
-      >{`GenRank · ${weeks.join(", ")} 측정 주 · ${latest} 주 질문 ${count}개 기준`}</div>
+      >{`GenRank · ${weeks.join(", ")} 측정 주${partial ? ` · ${latest} 주${partial}` : ""}`}</div>
     </div>,
     await imageOptions(),
   );

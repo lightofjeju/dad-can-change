@@ -32,7 +32,7 @@ function Findings({ rows }: { rows: Question[] }) {
   const s = aggregate(rows);
   const checked = places.filter((p) => references(p, rows).length);
   const kinds = tally(checked);
-  const { latest, count } = period(rows);
+  const { latest, partial } = period(rows);
   return (
     <section className="findings">
       <div className="wrap">
@@ -41,7 +41,7 @@ function Findings({ rows }: { rows: Question[] }) {
             <h2>AI 답변 {s.total}편에서 찾은 말</h2>
             <Proof rows={rows.map(cite)} />
             <p>
-              {s.weeks.length}주간 측정 · {latest} 주는 질문 {count}개 기준
+              {s.weeks.length}주간 측정 · {latest}까지{partial}
             </p>
             <div className="stats">
               <div>
@@ -63,7 +63,10 @@ function Findings({ rows }: { rows: Question[] }) {
           </div>
           <div>
             <h2>추천 장소 {checked.length}곳의 교환대</h2>
-            <p>공중화장실 저장본과 대조한 장소만 세었어요.</p>
+            <p>
+              {national.received}에 받은 공중화장실 자료와 대조한 장소만
+              세었어요.
+            </p>
             <div className="stats">
               {(["men", "women", "none"] as const).map((k) => (
                 <div key={k}>
@@ -88,8 +91,8 @@ function Findings({ rows }: { rows: Question[] }) {
           <p>
             AI 답변 하나에 같은 말이 여러 번 나와도 한 편으로 세었어요. 장소별로
             남자화장실에 교환대가 한 곳이라도 기록돼 있으면 남자화장실로
-            분류했어요. 장소와 전국 집계는 행정안전부 저장본 기준이라 개별
-            조회와 다를 수 있어요.
+            분류했어요. 장소와 전국 집계는 {national.received}에 받은 행정안전부
+            자료 기준이라 개별 조회와 다를 수 있어요.
           </p>
           <Citations
             rows={rows.map(({ slug, text, week }) => ({ slug, text, week }))}
@@ -137,11 +140,11 @@ export async function Destination({
         " 공중화장실 · " +
         (p === place
           ? statuses.map((s) => notices[s]).join(" ")
-          : "저장본이에요. 장소 상세 화면에서 다시 확인해요."),
+          : `${national.received}에 받은 자료예요. 장소 상세 화면에서 다시 확인해요.`),
     };
   }
   const initial = data(place);
-  const { weeks, latest, count } = period(rows);
+  const { weeks, latest, partial } = period(rows);
   if (!home)
     return (
       <main>
@@ -178,7 +181,8 @@ export async function Destination({
               {weekLabel(latest)} 새 문 {fresh.length}개
             </h2>
             <small>
-              {latest} 측정 주 · 질문 {count}개 기준 · 공중화장실 저장본
+              {latest} 측정 주{partial} · 공중화장실은 {national.received}에
+              받은 자료
             </small>
             <div>
               {fresh.map((p) => {
@@ -240,7 +244,7 @@ export async function Directory({
   const items = places.filter((p) =>
     region ? p.region === slug : references(p, rows).length,
   );
-  const { latest, count } = period(value);
+  const { latest, partial } = period(value);
   const unverified = [...new Set(rows.flatMap((q) => q.names))].filter(
     (n) => !lookup.has(n),
   );
@@ -251,11 +255,11 @@ export async function Directory({
         {region
           ? "이 지역에서 확인한 장소"
           : "AI 추천 중 공중화장실과 대조한 장소"}{" "}
-        {items.length}곳 · 공중화장실 저장본
+        {items.length}곳 · 공중화장실은 {national.received}에 받은 자료
       </p>
       <small>
         {region
-          ? `${latest} 측정 주 · 질문 ${count}개 기준`
+          ? `${latest} 측정 주${partial}`
           : `이 질문의 최근 측정 주 · ${period(rows).latest}`}
       </small>
       <Arms />

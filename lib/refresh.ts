@@ -7,12 +7,14 @@ import {
   type Room,
   type Question,
 } from "./core";
+import national from "../data/national.json";
+const fallback = `${national.received}에 받은 자료를 보여 드려요.`;
 export const notices = {
-  missing: "조회 키가 없어 저장본을 보여 드려요.",
-  empty: "조회 결과가 비어 있어 저장본을 보여 드려요.",
-  slow: "응답이 늦어 저장본을 보여 드려요.",
-  limit: "오늘 조회 한도를 다 써서 저장본을 보여 드려요.",
-  offline: "연결하지 못해 저장본을 보여 드려요.",
+  missing: "조회 키가 없어 " + fallback,
+  empty: "조회 결과가 비어 있어 " + fallback,
+  slow: "응답이 늦어 " + fallback,
+  limit: "오늘 조회 한도를 다 써서 " + fallback,
+  offline: "연결하지 못해 " + fallback,
   latest: "오늘 다시 조회했어요.",
 };
 export type Status = keyof typeof notices;

@@ -72,7 +72,7 @@ test("이름만 담은 예전 목록을 한 번만 이관하고 이번 주말에
   fireEvent.click(ui.getByRole("button", { name: "서울숲 빼기" }));
   assert.deepEqual(JSON.parse(localStorage.getItem("weekend")!), ["없는 장소"]);
 });
-test("담을 때 화면의 상태를 저장하고 조회가 안 되면 저장본이라고 밝힌다", async (t) => {
+test("담을 때 화면의 상태를 저장하고 조회가 안 되면 자료를 받은 날을 밝힌다", async (t) => {
   t.mock.method(globalThis, "fetch", async () => {
     throw new Error("offline");
   });
@@ -82,7 +82,7 @@ test("담을 때 화면의 상태를 저장하고 조회가 안 되면 저장본
     { name: "서울숲", kind: "women", date: nextSaturday() },
   ]);
   fireEvent.click(ui.getByRole("button", { name: /이번 주말 1/ }));
-  await ui.findByText(/저장본 기준/);
+  await ui.findByText(/2026-12-31에 받은 자료/);
   assert.ok(ui.getByText(/담은 뒤 기록이 바뀐 곳/));
 });
 test("지난 주말은 별도로 두고 목록을 열 때마다 담은 상태와 다시 비교한다", async (t) => {

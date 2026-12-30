@@ -7,6 +7,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import national from "../data/national.json";
 import { Icon, Logo } from "./icons";
 import { nextSaturday } from "@/lib/calendar";
 import {
@@ -229,7 +230,7 @@ export function Shell({
                   {!record
                     ? "기록을 확인하고 있어요."
                     : record.saved
-                      ? "저장본 기준이에요."
+                      ? `${national.received}에 받은 자료예요.`
                       : "오늘 다시 조회했어요."}
                 </small>
               </>

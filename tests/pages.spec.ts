@@ -12,7 +12,7 @@ test("첫 HTML, 사이트맵, OG 이미지", async ({ request }) => {
   ])
     expect(map).toContain(path);
   for (const [path, word] of [
-    ["/", "서울숲"],
+    ["/", "전주 한옥마을"],
     [pathFor("서울숲"), "방문자센터"],
     [regionPath("서울특별시 성동구"), "서울숲"],
     ["/q/entertainment-best-general-14", "라라쥬"],

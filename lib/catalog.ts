@@ -19,6 +19,7 @@ export const regions = [...new Set(places.map((p) => p.region))].sort((a, b) =>
 export const lookup = new Map(
   places.flatMap((p) => [p.name, ...p.aliases].map((n) => [n, p] as const)),
 );
+export const firstPlace = lookup.get("전주 한옥마을")!;
 export function references(p: Place, rows: Question[]) {
   return rows
     .filter((q) => q.names.some((n) => lookup.get(n)?.name === p.name))
@@ -49,23 +50,33 @@ export function evidence(p: Place, rows: Question[]): Referral {
         .map((a) => ({ q, a })),
     )
     .sort((x, y) => y.q.week.localeCompare(x.q.week) || y.a.time - x.a.time);
-  const q = refs[0],
-    latest = hits.find((h) => h.q.week === q?.week);
-  const a = latest?.a,
-    origin = latest?.q ?? q;
-  return {
-    slug: origin?.slug ?? "",
-    week: origin?.week ?? "",
-    text: origin?.text ?? "",
+  const counts = {
     total: hits.length,
     mentioned: hits.filter((h) => h.a.mentioned).length,
-    model: a?.model ?? "",
-    quote: a?.model
-      ? (a.names
-          .filter((n) => lookup.get(n)?.name === p.name)
-          .map((n) => a.lines[n])
-          .find(Boolean) ?? "")
-      : "",
+  };
+  for (const { q, a } of hits) {
+    if (!a.model) continue;
+    for (const name of a.names) {
+      const quote = a.lines[name];
+      if (quote && lookup.get(name)?.name === p.name)
+        return {
+          ...counts,
+          slug: q.slug,
+          week: q.week,
+          text: q.text,
+          model: a.model,
+          quote,
+        };
+    }
+  }
+  const latest = refs[0];
+  return {
+    ...counts,
+    slug: latest?.slug ?? "",
+    week: latest?.week ?? "",
+    text: latest?.text ?? "",
+    model: "",
+    quote: "",
   };
 }
 export function newcomers(rows: Question[]) {

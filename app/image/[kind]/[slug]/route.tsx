@@ -1,5 +1,5 @@
 import { info, type Params } from "@/lib/meta";
-import { lookup, places, references } from "@/lib/catalog";
+import { firstPlace, places, references } from "@/lib/catalog";
 import { edition, inspect } from "@/lib/server";
 import { shareImage, groupImage } from "../../../ShareImage";
 
@@ -10,7 +10,7 @@ export async function GET(_: Request, { params }: Params) {
   const key = decodeURIComponent(slug);
   if (place) return shareImage(title, place);
   if (kind === "home") {
-    const p = lookup.get("서울숲")!;
+    const p = firstPlace;
     const { rooms } = await inspect(p.rooms);
     return shareImage("아빠도 기저귀를 갈 수 있을까?", { ...p, rooms });
   }

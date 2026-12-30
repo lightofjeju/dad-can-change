@@ -27,6 +27,13 @@ for (const width of [360, 390, 768, 1280])
     );
     await expect(page.locator(".fresh h2")).toContainText("새 문 12개");
     await expect(page.locator(".fresh .mini")).toHaveCount(12);
+    const proof = page.locator(".intro summary");
+    await expect(proof).toHaveText(
+      "GenRank 4주 측정(2026-12-27까지) · 근거 질문 보기",
+    );
+    const date = await proof.locator("small").boundingBox();
+    const link = await proof.locator("span").boundingBox();
+    expect(date!.x + date!.width).toBeLessThanOrEqual(link!.x);
     const ticks = await page.locator(".ticks").boundingBox(),
       label = await page.locator(".promptText").boundingBox();
     expect(ticks!.x + ticks!.width).toBeLessThanOrEqual(label!.x);
@@ -39,9 +46,15 @@ for (const width of [360, 390, 768, 1280])
     await page.mouse.down();
     await page.mouse.move(x + 100, y, { steps: 6 });
     await page.mouse.up();
-    await expect(page.locator("#result")).toContainText("방문자센터");
+    await expect(page.locator("#result")).toContainText("한옥마을역사관");
     await expect(page.locator(".srOnly[role=status]")).toHaveText(
-      "서울숲, 남자화장실에 기록이 있어요",
+      "전주 한옥마을, 여자화장실에만 기록이 있어요",
+    );
+    await expect(page.locator(".paper")).toHaveText(
+      /여자화장실에만\n기록이 있어요/,
+    );
+    await expect(page.locator(".nearest strong")).toHaveText(
+      "한바탕국민체육센터",
     );
     if (width < 721) {
       // 결과로 스크롤되는 중이라 두 위치를 같은 순간에 잰다.
@@ -54,10 +67,13 @@ for (const width of [360, 390, 768, 1280])
       expect(gap).toBeGreaterThanOrEqual(12);
     }
     await expect(page.locator("#result .answerCount")).toContainText(
-      "15편 중 남자화장실이나 교환대를 말한 답은 0편",
+      "24편 중 남자화장실이나 교환대를 말한 답은 0편",
     );
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
-    const map = await page.locator("#result .tools a").first().boundingBox();
+    const map = await page
+      .locator("#result .tools .actions a")
+      .first()
+      .boundingBox();
     const share = await page
       .locator("#result .tools button")
       .first()
@@ -92,8 +108,8 @@ test("아이 안은 팔과 이번 주말 목록 유지", async ({ page }) => {
     "true",
   );
   await page.getByRole("button", { name: /이번 주말 1/ }).tap();
-  await expect(page.getByRole("dialog")).toContainText("서울숲");
-  await page.getByRole("button", { name: "서울숲 빼기" }).tap();
+  await expect(page.getByRole("dialog")).toContainText("전주 한옥마을");
+  await page.getByRole("button", { name: "전주 한옥마을 빼기" }).tap();
   await expect(page.getByRole("dialog")).toContainText("아직 담은");
 });
 test("검색과 대안, 복사, 길찾기", async ({ page, context }) => {
@@ -123,7 +139,8 @@ test("검색과 대안, 복사, 길찾기", async ({ page, context }) => {
 });
 test("키보드와 움직임 줄이기, 달력", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/p/서울숲");
+  await expect(page.locator(".memo q")).toContainText("서울숲");
   await page.locator(".scene").press("Enter");
   await expect(page.locator(".door")).toHaveCSS("transition-duration", "0s");
   await expect(page.locator("#result")).toContainText(
@@ -157,7 +174,7 @@ test("복도에서 여러 문을 열고 이름표로 이동한 뒤 지역 복원
   await expect(doors.nth(1)).toBeFocused();
   await doors.nth(1).press("Space");
   await expect(hall.locator(".open")).toHaveCount(2);
-  await expect(hall.getByText(/연 문 2/)).toBeVisible();
+  await expect(hall.getByText(/7곳 중 2곳 열었어요/)).toBeVisible();
   await expect(hall.locator(".door").first()).toHaveCSS(
     "transition-duration",
     "0s",

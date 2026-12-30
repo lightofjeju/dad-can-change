@@ -135,7 +135,7 @@ export function Scene({
                 }
               >
                 {kind !== "unknown" && <b>기저귀 교환대</b>}
-                {wall[kind]}
+                {kind === "women" ? wall[kind].replace(" ", "\n") : wall[kind]}
               </span>
             </span>
           )}

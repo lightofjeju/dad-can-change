@@ -9,7 +9,11 @@ export function period(rows: Citation[]) {
   const weeks = [...new Set(rows.map((q) => q.week))].sort();
   const latest = weeks.at(-1);
   const count = rows.filter((q) => q.week === latest).length;
-  return { weeks, latest, count };
+  const partial =
+    count < new Set(rows.map((q) => q.slug)).size
+      ? ` · 질문 ${count}개 기준`
+      : "";
+  return { weeks, latest, count, partial };
 }
 export function weekLabel(week: string, now = Date.now()) {
   const day = Math.floor((now + 9 * 3600000) / 86400000);

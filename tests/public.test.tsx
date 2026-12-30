@@ -60,7 +60,7 @@ test("한국 시각 일요일과 자료 기준일 경계, 누락된 질문 수",
 });
 test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", async () => {
   const body = html(
-    await Destination({ place: lookup.get("서울숲")!, home: true }),
+    await Destination({ place: lookup.get("전주 한옥마을")!, home: true }),
   );
   assert.ok(
     body.includes(
@@ -81,6 +81,8 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
     "/image/fact",
   ])
     assert.ok(body.includes(word), word);
+  assert.doesNotMatch(body, /저장본|질문 14개 기준/);
+  assert.ok(body.includes("GenRank 4주 측정(2026-12-27까지)"));
   await png(await fact());
 });
 test("지역·질문의 저장본 복도와 공유 그림", async () => {
@@ -89,8 +91,8 @@ test("지역·질문의 저장본 복도와 공유 그림", async () => {
     ["q", "places-best-general"],
   ]) {
     const body = html(await Directory({ kind, slug }));
-    assert.match(body, /공중화장실 저장본/);
-    assert.match(body, /연 문 0 \/ \d+/);
+    assert.match(body, /2026-12-31에 받은 자료/);
+    assert.match(body, /\d+곳 중 0곳 열었어요/);
     assert.doesNotMatch(body, /class="memo"/);
     await png(await picture(kind, slug));
   }

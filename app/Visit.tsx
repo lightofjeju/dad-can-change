@@ -385,8 +385,8 @@ export function Visit({
               {r.kind !== "men" && first && (
                 <p className="nearest">
                   <a href="#alternatives">
-                    {basis(first)}에 교환대 기록이 있는 남자화장실 ·{" "}
-                    {first.name}
+                    {basis(first)}에 교환대 기록이 있는 남자화장실
+                    <strong>{first.name}</strong>
                   </a>
                 </p>
               )}
@@ -527,7 +527,7 @@ export function ShareFact() {
     <div className="fact">
       <button className="next" onClick={share}>
         <Icon name="share" />
-        놀라운 사실 공유
+        이 사실 알리기
       </button>{" "}
       <a className="link" href="/image/fact">
         그림 보기
