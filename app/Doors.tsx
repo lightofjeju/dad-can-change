@@ -1,7 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { labels, pathFor, type Kind, type Referral } from "@/lib/core";
-import { period, oldRecord, type Citation } from "@/lib/measurement";
+import { period, type Citation } from "@/lib/measurement";
 import { Scene } from "./Scene";
 import { Icon } from "./icons";
 import { PlaceSource, QuestionSource } from "./PlaceSource";
@@ -98,16 +98,19 @@ export function Proof({
 }
 export function Recommendation({
   name,
+  showName = false,
   info,
   weeks,
 }: {
   name: string;
+  showName?: boolean;
   info: Referral;
   weeks: number;
 }) {
   return (
     <div className="recommendation">
       <b>
+        {showName && name + " · "}
         {info.total
           ? `AI 추천 · 최근 ${weeks}주 답 ${info.total}편에 나온 곳`
           : "최근 측정 주에는 추천 기록이 없어요"}
@@ -282,12 +285,7 @@ export function Door({
         skip.current = false;
       }}
     >
-      <Scene
-        year={oldRecord(date) ? date.slice(0, 4) : ""}
-        open={open}
-        kind={kind}
-        drag={drag}
-      />
+      <Scene year={date.slice(0, 4)} open={open} kind={kind} drag={drag} />
       {phase && (
         <span key={phase} aria-hidden="true" className={"knocking " + phase}>
           {phase === "silence" ? "대답이 없어요" : "똑똑"}
@@ -372,16 +370,16 @@ function HallDoor({
       <div className="outcome">
         {open && (
           <>
+            <strong>{labels[kind]}</strong>
+            <div>{item.room}</div>
+            <small>
+              {date.slice(0, 4)}년 기록 · 행정안전부 기준일 <time>{date}</time>
+            </small>
             <Recommendation
               name={name}
               info={info}
               weeks={item.weeks ?? period(item.refs ?? [info]).weeks.length}
             />
-            <strong>{labels[kind]}</strong>
-            <div>{item.room}</div>
-            <small>
-              행정안전부 기준일 <time>{date}</time>
-            </small>
             <Memo info={info} />
             {showCount && <Count info={info} proof={false} />}
           </>

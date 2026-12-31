@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { renderToStaticMarkup } from "react-dom/server";
+import { JSDOM } from "jsdom";
+import slugs from "../data/genrank-slugs.json";
 import { Shell } from "../app/Shell";
 import { lookup, places, saved, regions } from "../lib/catalog";
 import { labels, pathFor, source } from "../lib/core";
@@ -66,9 +68,50 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
   );
   assert.ok(
     body.includes(
-      "AI가 추천한 나들이 장소 126곳 중 73곳은 남자화장실에 교환대 기록이 없어요",
+      "AI가 추천한 나들이 장소 가운데 공중화장실 자료와 대조한 126곳 중 73곳은 남자화장실에 교환대 기록이 없어요",
     ),
   );
+  const doc = new JSDOM(body).window.document;
+  assert.equal(doc.querySelectorAll("h1").length, 1);
+  assert.equal(
+    doc.querySelector("h1")?.textContent,
+    "AI가 추천한 39곳, 아빠도 기저귀를 갈 수 있을까?",
+  );
+  assert.equal(
+    doc.querySelector(".answerQuestion q")?.textContent,
+    "가족이 가기 좋은 명소는?",
+  );
+  const scene = doc.querySelector(".answerScene")!;
+  assert.equal(scene.querySelectorAll(".answerDoor").length, 39);
+  assert.equal(scene.querySelectorAll(".answerDoor[data-kind]").length, 0);
+  assert.doesNotMatch(scene.textContent, /23곳/);
+  assert.ok(
+    scene.querySelector('a[href="' + source("attractions-families-ko") + '"]'),
+  );
+  assert.equal(scene.querySelectorAll('a[href*="/ko-kr/e/"]').length, 39);
+  assert.match(scene.textContent, /행정안전부.*기준일/);
+  assert.equal(
+    doc.querySelector(".answerTotal summary")?.textContent,
+    "집계한 질문 14개",
+  );
+  assert.equal(
+    doc.querySelectorAll('.answerTotal a[href*="/ko-kr/q/"]').length,
+    14,
+  );
+  for (const row of doc.querySelectorAll(".fresh > div > div")) {
+    const name = decodeURIComponent(
+      row.querySelector('a[href^="/p/"]')!.getAttribute("href")!.slice(3),
+    );
+    const entity = (slugs as Record<string, string>)[name];
+    assert.ok(
+      row.querySelector(
+        'a[href="https://www.genrank.com/ko-kr/e/' +
+          encodeURIComponent(entity) +
+          '"]',
+      ),
+    );
+    assert.ok(row.querySelector('a[href*="/ko-kr/q/"]'));
+  }
   assert.ok(
     body.indexOf("AI가 새로 추천한 곳 12곳") > 0 &&
       body.indexOf("AI가 새로 추천한 곳 12곳") <
@@ -94,6 +137,55 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
     /화장실을 따로 묻지 않은 나들이 질문 14개의 답 318편/,
   );
   await png(await fact());
+});
+test("질문 전환은 대조한 장소가 다섯 곳 이상인 질문으로만 연결해요", async () => {
+  const questions = [...new Set(saved.map((q) => q.slug))].map((slug) => {
+    const rows = saved.filter((q) => q.slug === slug);
+    const matches = new Set(
+      rows
+        .flatMap((q) => q.names.map((n) => lookup.get(n)?.name))
+        .filter(Boolean),
+    );
+    return { slug, matches };
+  });
+  const options = questions
+    .filter((q) => q.matches.size >= 5)
+    .map((q) => "/q/" + q.slug);
+  for (const { slug, matches } of questions) {
+    const doc = new JSDOM(html(await Directory({ kind: "q", slug }))).window
+      .document;
+    const scene = doc.querySelector(".answerScene")!;
+    const text = saved.find((q) => q.slug === slug)!.text;
+    if (matches.size) {
+      assert.equal(scene.querySelector(".answerQuestion q")?.textContent, text);
+      assert.ok(
+        scene.querySelector("h1")?.textContent?.includes(matches.size + "곳"),
+      );
+    } else {
+      // 대조한 곳이 없을 뿐 AI가 추천하지 않은 것은 아니다.
+      assert.equal(scene.querySelector("h1")?.textContent, text);
+      assert.ok(doc.querySelector("#unchecked"));
+    }
+    assert.equal(
+      scene.querySelector(".answerOrigin > a")?.getAttribute("href"),
+      source(slug),
+    );
+    assert.deepEqual(
+      [...scene.querySelectorAll('.answerOrigin a[href^="/q/"]')].map((a) =>
+        a.getAttribute("href"),
+      ),
+      options,
+    );
+    const doors = [...scene.querySelectorAll(".answerDoor")];
+    assert.equal(doors.length, matches.size);
+    assert.deepEqual(
+      new Set(
+        doors.map((a) => decodeURIComponent(a.getAttribute("href")!.slice(3))),
+      ),
+      matches,
+    );
+    assert.equal(!!scene.querySelector(".answerKnock"), matches.size > 0);
+  }
 });
 test("지역·질문의 저장본 복도와 공유 그림", async () => {
   for (const [kind, slug] of [

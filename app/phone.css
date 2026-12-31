@@ -1,5 +1,12 @@
 /* 태블릿과 가로 화면에서는 두 열과 복도 스크롤을 유지한다. */
 @media (min-width: 721px) {
+  .hero.active {
+    padding-block: var(--s4);
+  }
+  .active .doorArea {
+    width: min(100%, 420px);
+    justify-self: var(--edge);
+  }
   [data-arm="right"] .hero {
     grid-template-areas: "scene intro";
     grid-template-columns: 51% 43%;
@@ -220,7 +227,7 @@
     margin-top: 4px;
   }
   .active .scene {
-    height: clamp(232px, 73vw, 352px);
+    height: clamp(216px, 66vw, 332px);
   }
 
   .hero .frame {
@@ -251,6 +258,16 @@
 
   .resultLead {
     order: -2;
+  }
+  .resultLead small,
+  .nearest small {
+    line-height: 1.35;
+  }
+  .result .actions {
+    margin-block: var(--s1) var(--s2);
+  }
+  :is(.tools, .originalTools) .actions .mapName {
+    display: none;
   }
   .resultLead .primaryName {
     font-size: var(--fs18);
@@ -429,7 +446,7 @@
     display: none;
   }
   .actions > * {
-    min-width: 0;
+    min-width: var(--tap);
   }
   .sourceLine {
     gap: 4px;
@@ -462,17 +479,17 @@
   .townWall {
     padding: 8px;
   }
-  .hero.active .scene {
-    height: 232px;
+  .active .picker strong {
+    font-size: var(--fs16);
   }
-  .resultLead small {
-    line-height: 1.35;
+  .active .picker > svg {
+    display: none;
   }
-  .result .tools:has(.nearDetail) {
-    padding-top: 4px;
+  .resultLead .primaryName {
+    font-size: var(--fs16);
   }
-  .result .actions {
-    margin-top: 4px;
+  .nearest strong {
+    font-size: var(--fs16);
   }
 }
 @media (max-width: 340px) {

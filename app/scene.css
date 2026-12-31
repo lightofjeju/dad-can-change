@@ -366,6 +366,18 @@
   display: block;
   color: var(--teal);
 }
+@media (max-width: 720px) {
+  .hero .open .roomName {
+    top: 3%;
+    padding-inline: var(--s1);
+  }
+  .hero .open .outline {
+    inset-block: 29% 30%;
+  }
+  .hero .open .station {
+    top: 30%;
+  }
+}
 .set .paper.missingLocation {
   font-size: var(--fs14);
   line-height: 1.24;

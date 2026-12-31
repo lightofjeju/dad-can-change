@@ -10,7 +10,7 @@ import {
 import national from "../data/national.json";
 import { QuestionSource } from "./PlaceSource";
 import { Icon, Logo } from "./icons";
-import { nextSaturday } from "@/lib/calendar";
+import { nextSaturday, outing } from "@/lib/calendar";
 import {
   compact,
   mapUrl,
@@ -31,6 +31,7 @@ type Panel = "towns" | "search" | "saved" | "questions" | "regions";
 type Trip = { name: string; kind: Kind; date: string };
 type RecordStatus = { date?: string; kind: Kind; saved: boolean };
 type Settings = {
+  now: Date | null;
   town: string;
   region: string;
   ready: boolean;
@@ -139,8 +140,30 @@ export function Shell({
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef(0);
   const retained = useRef<unknown[]>([]);
-  const saturday = nextSaturday();
-  const list = trips.filter((t) => t.date === saturday).map((t) => t.name);
+  const [now, setNow] = useState<Date | null>(null);
+  const saturday = now ? nextSaturday(now) : "";
+  const currentTrips = trips.filter((t) => t.date === saturday);
+  const pastTrips = trips.filter((t) => t.date < saturday);
+  const futureTrips = trips.filter((t) => t.date > saturday);
+  const weekend = currentTrips.map((t) => t.name);
+  const list = [...weekend, ...(now ? futureTrips.map((t) => t.name) : [])];
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function refresh() {
+      clearTimeout(timer);
+      const current = new Date();
+      setNow(current);
+      timer = setTimeout(refresh, 3600000 - (+current % 3600000));
+    }
+    refresh();
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
   useEffect(() => {
     try {
       const lastTown = localStorage.getItem("town");
@@ -197,8 +220,9 @@ export function Shell({
       warn(true);
   }
   function save(name: string, kind: Kind) {
-    const date = nextSaturday();
-    const existing = trips.find((t) => t.name === name && t.date === date);
+    // 일요일 저녁에 담으면 달력과 같이 다음 주말로 잡는다.
+    const date = nextSaturday(outing(new Date()).start);
+    const existing = trips.find((t) => t.name === name && t.date >= saturday);
     updateTrips(
       existing
         ? trips.filter((t) => t !== existing)
@@ -266,21 +290,22 @@ export function Shell({
                     "기록을 확인하고 있어요."
                   ) : record.date ? (
                     <>
+                      {record.date.slice(0, 4)}년 기록 · 기준일{" "}
+                      <time>{record.date}</time> ·{" "}
                       {record.saved ? (
                         <>
-                          <time>{national.received}</time>에 받은 자료로
+                          <time>{national.received}</time>에 받은 자료예요.
                         </>
                       ) : (
-                        "오늘 조회했고"
+                        "오늘 조회했어요."
                       )}
-                      , 기록 기준일은 <time>{record.date}</time>이에요.
                     </>
                   ) : record.saved ? (
                     <span className="savedDate">
                       {national.received}에 받은 자료예요.
                     </span>
                   ) : (
-                    "오늘 다시 조회했어요."
+                    "기준일을 확인하지 못했어요."
                   )}
                 </small>
               </>
@@ -305,18 +330,26 @@ export function Shell({
       </div>
     );
   }
-  function savedRows(past: boolean) {
-    return trips
-      .filter((t) => (t.date !== saturday) === past)
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .map((t) => {
-        const entry = entries.find((e) => e.name === t.name);
-        return entry ? hit(entry, t) : null;
-      });
+  function savedRows(group: Trip[]) {
+    return group.map((t) => {
+      const entry = entries.find((e) => e.name === t.name);
+      return entry ? hit(entry, t) : null;
+    });
   }
   return (
     <Context.Provider
-      value={{ town, region, ready, arm, armKnown, setArm, list, save, show }}
+      value={{
+        now,
+        town,
+        region,
+        ready,
+        arm,
+        armKnown,
+        setArm,
+        list,
+        save,
+        show,
+      }}
     >
       <div data-arm={arm} data-ready={ready}>
         <header>
@@ -332,11 +365,21 @@ export function Shell({
               </button>
               <button onClick={() => show("saved")}>
                 <Icon name="bookmark" />
-                이번 주말 <b>{list.length}</b>
+                이번 주말 <b>{weekend.length}</b>
               </button>
             </nav>
           </div>
         </header>
+        {weekend.length > 0 && window.location.pathname === "/" && (
+          <nav className="wrap weekendLinks" aria-label="이번 주말에 담은 장소">
+            <strong>이번 주말</strong>
+            {weekend.map((name) => (
+              <a className="link" key={name} href={pathFor(name) + "#result"}>
+                {name}
+              </a>
+            ))}
+          </nav>
+        )}
         {temporary && (
           <p role="status" className="wrap">
             기기에 저장할 수 없어 이 화면에서만 선택이 유지돼요.
@@ -346,7 +389,17 @@ export function Shell({
         <footer>
           <div className="wrap">
             <strong>아빠가 갈 곳</strong>
-            <span>출처: GenRank.com, 행정안전부 공중화장실 정보</span>
+            <span>
+              출처:{" "}
+              <a
+                href="https://www.genrank.com/ko-kr"
+                target="_blank"
+                rel="noreferrer"
+              >
+                GenRank.com
+              </a>
+              , 행정안전부 공중화장실 정보
+            </span>
             <button onClick={() => show("search")}>
               <Icon name="search" />
               다른 장소 찾기
@@ -432,15 +485,25 @@ export function Shell({
             ) : panel === "saved" ? (
               <>
                 <p>
-                  {list.length
+                  {weekend.length
                     ? "이 기기에 담아 둔 장소예요."
-                    : "아직 담은 장소가 없어요. 문을 열고 ‘이번 주말에 담기’를 눌러 보세요."}
+                    : "이번 주말에는 아직 담은 장소가 없어요. 문을 열고 ‘이번 주말에 담기’를 눌러 보세요."}
                 </p>
-                {savedRows(false)}
-                {trips.length > list.length && (
+                {savedRows(currentTrips)}
+                {futureTrips.length > 0 && (
+                  <>
+                    <h3>앞으로 갈 곳</h3>
+                    {savedRows(
+                      futureTrips.sort((a, b) => a.date.localeCompare(b.date)),
+                    )}
+                  </>
+                )}
+                {pastTrips.length > 0 && (
                   <>
                     <h3>지난 주말</h3>
-                    {savedRows(true)}
+                    {savedRows(
+                      pastTrips.sort((a, b) => b.date.localeCompare(a.date)),
+                    )}
                   </>
                 )}
               </>

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 let enabled = false;
 let audio: AudioContext | undefined;
+// 한 화면에 소리 단추가 둘 있어도 같은 상태를 보인다.
+const buttons = new Set<(on: boolean) => void>();
 
 function wake() {
   try {
@@ -61,10 +63,14 @@ export function KnockSound() {
       enabled = localStorage.getItem("knockSound") === "on";
     } catch {}
     setOn(enabled);
+    buttons.add(setOn);
+    return () => {
+      buttons.delete(setOn);
+    };
   }, []);
   function toggle() {
     enabled = !on;
-    setOn(enabled);
+    buttons.forEach((set) => set(enabled));
     if (enabled)
       void wake()
         ?.resume()

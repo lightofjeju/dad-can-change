@@ -3,6 +3,7 @@ import questions from "../data/questions.json";
 import areas from "../data/areas.json";
 import totals from "../data/national.json";
 import {
+  classify,
   priority,
   mergeRooms,
   type Referral,
@@ -101,19 +102,66 @@ export function newcomers(rows: Question[]) {
     return refs.length && refs.every((q) => q.week === latest);
   });
 }
+const routes = new WeakMap<Question[], Map<string, Place>>();
+function doorRoute(rows: Question[]) {
+  const doors = places.map((place, index) => ({
+    index,
+    place,
+    men: classify(place.rooms) === "men",
+    province: place.region.split(" ")[0],
+    questions: new Set<string>(),
+  }));
+  const byPlace = new Map(doors.map((d) => [d.place, d]));
+  for (const q of rows)
+    for (const name of q.names) {
+      const place = lookup.get(name);
+      if (place) byPlace.get(place)?.questions.add(q.slug);
+    }
+  type Door = (typeof doors)[number];
+  function closest(from: Door, candidates?: Set<Door>) {
+    const questions = [...from.questions];
+    let best: Door | undefined;
+    let highest = -1;
+    // 동점이면 저장본의 다음 장소부터 고른다.
+    for (let offset = 1; offset < doors.length; offset++) {
+      const d = doors[(from.index + offset) % doors.length];
+      if (candidates && !candidates.has(d)) continue;
+      if (!from.men && !d.men) continue;
+      const shared = questions.filter((slug) => d.questions.has(slug)).length;
+      // 같은 시군구, 공통 질문 유무, 같은 시도, 공통 질문 수 순이다.
+      const rank =
+        Number(d.place.region === from.place.region) * 4 +
+        Number(shared > 0) * 2 +
+        Number(d.province === from.province) +
+        shared / (questions.length + 1);
+      if (rank > highest) {
+        highest = rank;
+        best = d;
+      }
+    }
+    return best;
+  }
+  // 남자화장실 기록이 있는 문을 모두 포함하는 한 바퀴를 만든다.
+  // 한 바퀴에 들어가지 못한 문에서도 바로 그 경로에 합류한다.
+  const route = new Map<string, Place>();
+  const start = doors.find((d) => d.men);
+  if (!start) return route;
+  const remaining = new Set(doors);
+  let current = start;
+  while (remaining.delete(current)) {
+    const next = closest(current, remaining);
+    route.set(current.place.name, (next ?? start).place);
+    if (!next) break;
+    current = next;
+  }
+  for (const d of remaining) route.set(d.place.name, closest(d)!.place);
+  return route;
+}
 export function nextPlace(p: Place, rows: Question[]) {
-  function next(group: Place[]) {
-    return group.length > 1
-      ? group[(group.findIndex((a) => a.name === p.name) + 1) % group.length]
-      : undefined;
+  let route = routes.get(rows);
+  if (!route) {
+    route = doorRoute(rows);
+    routes.set(rows, route);
   }
-  const local = next(places.filter((other) => other.region === p.region));
-  if (local) return local;
-  for (const slug of new Set(references(p, rows).map((q) => q.slug))) {
-    const group = rows.filter((q) => q.slug === slug);
-    const other = next(
-      places.filter((place) => references(place, group).length),
-    );
-    if (other) return other;
-  }
+  return route.get(p.name);
 }

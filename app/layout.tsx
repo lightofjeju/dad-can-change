@@ -5,6 +5,7 @@ import "./scene.css";
 import "./town.css";
 import "./knock.css";
 import "./phone.css";
+import "./answers.css";
 import { towns } from "@/lib/towns";
 import { Shell } from "./Shell";
 import { places, references, regions, lookup } from "@/lib/catalog";

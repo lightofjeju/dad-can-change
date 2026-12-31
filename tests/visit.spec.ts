@@ -19,9 +19,11 @@ for (const width of [360, 390, 768, 1280])
     await page.screenshot({
       path: test.info().outputPath("view" + width + ".png"),
     });
-    await expect(page.locator(".lead")).toContainText(
+    await expect(page.locator(".answerTotal")).toContainText(
       "126곳 중 73곳은 남자화장실에 교환대 기록이 없어요",
     );
+    await expect(page.locator(".intro h2")).toHaveText("한 곳씩 두드려 보기");
+    await expect(page.locator(".intro .lead")).toHaveCount(0);
     await expect(page.locator(".intro .memoOrigin .source")).toContainText(
       "GenRank",
     );
@@ -93,6 +95,7 @@ for (const width of [360, 390, 768, 1280])
     await expect(page.getByText(/라라쥬 동물원/).first()).toBeVisible();
   });
 test("아이 안은 팔과 이번 주말 목록 유지", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-01-02T08:00:00+09:00"));
   await page.goto("/");
   await page.getByRole("button", { name: /밀어서/ }).tap();
   const save = page.getByRole("button", { name: "이번 주말에 담기" });
@@ -106,9 +109,21 @@ test("아이 안은 팔과 이번 주말 목록 유지", async ({ page }) => {
   await page.locator(".scene").tap();
   await save.tap();
   await expect(
-    page.getByRole("button", { name: "토요일 달력 받기" }),
+    page.getByRole("button", { name: "1월 2일 토요일 10시 달력 받기" }),
   ).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.reload();
+  const shortcut = page.locator(".weekendLinks a");
+  await expect(shortcut).toHaveText("전주 한옥마을");
+  const box = (await shortcut.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await shortcut.tap();
+  await expect(page.locator(".scene")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#result .primaryName")).toHaveText(
+    "한옥마을역사관",
+  );
+  await page.locator(".brand").tap();
   await expect(page.getByRole("button", { name: "오른팔" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -123,7 +138,10 @@ test("검색과 대안, 복사, 길찾기", async ({ page, context }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /장소 변경/ }).tap();
   await page.getByRole("searchbox").fill("경주월드");
-  await page.getByRole("link", { name: /경주월드/ }).tap();
+  await page
+    .getByRole("dialog")
+    .getByRole("link", { name: /경주월드/ })
+    .tap();
   await page.getByRole("button", { name: /밀어서/ }).tap();
   await expect(page.locator(".paper")).toContainText("여자화장실에만");
   const result = page.locator("#result");
@@ -144,6 +162,7 @@ test("검색과 대안, 복사, 길찾기", async ({ page, context }) => {
     .toContain("/p/");
 });
 test("키보드와 움직임 줄이기, 달력", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-01-03T11:15:00+09:00"));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/p/서울숲");
   await expect(page.locator(".memo q")).toContainText("서울숲");
@@ -156,10 +175,12 @@ test("키보드와 움직임 줄이기, 달력", async ({ page }) => {
   await expect(page.locator("#result")).toBeEmpty();
   await page.locator(".scene").press("Space");
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "토요일 달력" }).tap();
+  await page.getByRole("button", { name: "1월 3일 일요일 12시 달력" }).tap();
   const file = await download;
   expect(file.suggestedFilename()).toBe("서울숲.ics");
-  expect(readFileSync(await file.path(), "utf8")).toContain("T010000Z");
+  expect(readFileSync(await file.path(), "utf8")).toContain(
+    "DTSTART:20270103T030000Z",
+  );
 });
 test("복도에서 여러 문을 열고 이름표로 이동한 뒤 지역 복원", async ({
   page,
@@ -270,12 +291,12 @@ test("휴대폰에서 빠르고 비스듬하게 밀어도 문이 열리고, 위�
     [-130, 40, 1200],
     [-130, -40, 1200],
   ]) {
-    await page.goto("/");
+    await page.goto("/p/전주%20한옥마을");
     await page.locator(".scene").first().waitFor();
     await swipe(dx, dy, speed);
     await expect(page.locator(".scene").first()).toHaveClass(/open/);
   }
-  await page.goto("/");
+  await page.goto("/p/전주%20한옥마을");
   await swipe(0, -300, 1200);
   await expect(page.locator(".scene").first()).not.toHaveClass(/open/);
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);

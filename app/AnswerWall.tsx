@@ -1,0 +1,277 @@
+"use client";
+
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { labels, mapUrl, pathFor, type Kind } from "@/lib/core";
+import { KnockSound, playKnock } from "./KnockSound";
+import { SourceLine } from "./PlaceSource";
+import { usePhoneKnock } from "./usePhoneKnock";
+
+type Answer = {
+  name: string;
+  region: string;
+  week: string;
+  room: string;
+  date: string;
+  kind: Kind;
+};
+type Props = { doors: Answer[]; slug: string };
+const marks = { women: "여", none: "–", unknown: "?" };
+const firstPage = 5;
+const immediate = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+function Results({ doors, slug }: Props) {
+  const [region, setRegion] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const regions = [...new Set(doors.map((d) => d.region))].sort((a, b) =>
+    a.localeCompare(b, "ko"),
+  );
+  const items = region ? doors.filter((d) => d.region === region) : doors;
+  return (
+    <div className="answerResults">
+      <div className="answerFilter">
+        <h2 id="answered" tabIndex={-1}>
+          남자화장실에 기록이 있는 {items.length}곳
+        </h2>
+        {regions.length > 1 && (
+          <select
+            aria-label="지역"
+            value={region}
+            onChange={(e) => {
+              setRegion(e.target.value);
+              setExpanded(false);
+            }}
+          >
+            <option value="">전국</option>
+            {regions.map((r) => (
+              <option key={r}>{r}</option>
+            ))}
+          </select>
+        )}
+      </div>
+      {doors.length > 0 && (
+        <>
+          <small>
+            행정안전부 등록 기록이에요. 장소를 누르면 전화번호가 나와요.
+          </small>
+          <ul className="answerList">
+            {(expanded ? items : items.slice(0, firstPage)).map((d) => {
+              const normalize = (s: string) =>
+                s.replace(/\s/g, "").toLowerCase();
+              const target = normalize(d.room).includes(normalize(d.name))
+                ? d.room
+                : d.name + " " + d.room;
+              return (
+                <li key={d.name}>
+                  <a href={pathFor(d.name) + "#result"}>{d.name}</a>
+                  <a
+                    className="answerMap"
+                    aria-label={target + " 길찾기"}
+                    href={mapUrl(target)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    길찾기
+                  </a>
+                  <div>{d.room}</div>
+                  <small>
+                    {d.region} · 기준일 <time dateTime={d.date}>{d.date}</time>
+                  </small>
+                  <SourceLine name={d.name} slug={slug} week={d.week} />
+                </li>
+              );
+            })}
+          </ul>
+          {items.length > firstPage && (
+            <button
+              className="answerMore"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? "접기" : items.length - firstPage + "곳 더 보기"}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function AnswerWall({
+  doors,
+  slug,
+  children,
+}: Props & { children?: ReactNode }) {
+  const [phase, setPhase] = useState<"ready" | "wave" | "opening" | "done">(
+    "ready",
+  );
+  const button = useRef<HTMLButtonElement>(null);
+  const answered = doors.filter((d) => d.kind === "men");
+  const hasReply = answered.length > 0;
+  const revealing = phase === "opening" || phase === "done";
+  const busy = phase === "wave" || phase === "opening";
+  function knock() {
+    if (busy) return;
+    playKnock();
+    if (immediate()) {
+      setPhase("done");
+      navigator.vibrate?.(hasReply ? [40, 90, 40] : [220]);
+      return;
+    }
+    setPhase("wave");
+  }
+  const phone = usePhoneKnock(
+    button,
+    phase === "ready" && !!doors.length,
+    knock,
+  );
+  useEffect(() => {
+    if (phase !== "wave") return;
+    const reply = setTimeout(() => {
+      if (hasReply) playKnock(true);
+      navigator.vibrate?.(hasReply ? [40, 90, 40] : [220]);
+      setPhase("opening");
+    }, 820);
+    return () => clearTimeout(reply);
+  }, [phase, hasReply]);
+  useEffect(() => {
+    if (phase !== "opening") return;
+    const finish = setTimeout(() => setPhase("done"), 1020);
+    return () => clearTimeout(finish);
+  }, [phase]);
+
+  if (!doors.length)
+    return (
+      <>
+        <p>아직 공중화장실 등록 기록과 대조한 장소가 없어요.</p>
+        <a className="link" href="#unchecked">
+          AI가 추천한 장소 이름 보기
+        </a>
+        {children}
+      </>
+    );
+  return (
+    <div className="answerWall" data-phase={phase}>
+      <div className="answerStatus" role="status">
+        {phase === "done" ? (
+          <>
+            <strong>
+              {hasReply
+                ? `${doors.length}곳 중 ${answered.length}곳이 대답했어요`
+                : `${doors.length}곳 모두 대답이 없어요`}
+            </strong>
+            {hasReply
+              ? "열린 곳은 남자화장실에 교환대 기록이 있어요."
+              : "남자화장실에 교환대 기록이 있는 곳이 없어요."}
+          </>
+        ) : (
+          <>
+            <strong>
+              {phase === "ready" ? "한꺼번에 두드려 보세요" : "똑똑…"}
+            </strong>
+            화장실 자료와 대조한 곳이에요. 기록이 있으면 열려요.
+          </>
+        )}
+      </div>
+      {/* 키보드로 장소를 모두 거치지 않고 먼저 두드릴 수 있게 해요. */}
+      <div className="answerStage">
+        <div className="answerActions">
+          <KnockSound />
+          {phase === "done" && !immediate() && (
+            <button className="answerAgain" onClick={knock}>
+              다시
+            </button>
+          )}
+          {phase === "done" ? (
+            <a
+              className="answerKnock"
+              href={hasReply ? "#answered" : "#neighborhood"}
+            >
+              {hasReply
+                ? `기록이 있는 ${answered.length}곳 보기`
+                : "우리 동네에서 찾기"}
+            </a>
+          ) : (
+            <button
+              ref={button}
+              className="answerKnock"
+              aria-disabled={busy}
+              onClick={knock}
+            >
+              똑똑 두드리기
+            </button>
+          )}
+        </div>
+        <div className="answerGrid">
+          {doors.map((d, i) => {
+            const position = i / Math.max(1, doors.length - 1);
+            return (
+              <a
+                key={d.name}
+                href={pathFor(d.name) + (revealing ? "#result" : "")}
+                aria-label={
+                  d.name +
+                  (revealing
+                    ? " · " + labels[d.kind] + " · 기준일 " + d.date
+                    : " 문")
+                }
+                title={d.name}
+                className="answerDoor"
+                data-kind={revealing ? d.kind : undefined}
+                style={
+                  {
+                    "--wave": Math.round(position * 360) + "ms",
+                    "--reply": Math.round(position * 660) + "ms",
+                  } as CSSProperties
+                }
+              >
+                {revealing && d.kind === "men" && (
+                  <svg
+                    viewBox="0 0 32 36"
+                    width="32"
+                    height="36"
+                    aria-hidden="true"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  >
+                    <circle cx="9" cy="12" r="3" fill="currentColor" />
+                    <path d="M13 16h7l3-6 4 3M4 17v4h24v-4M8 22v7m16-7v7" />
+                  </svg>
+                )}
+                <span aria-hidden="true">
+                  {revealing && d.kind !== "men" ? marks[d.kind] : null}
+                </span>
+              </a>
+            );
+          })}
+        </div>
+      </div>
+      {children}
+      {phone.request ? (
+        <button className="link" onClick={phone.request}>
+          휴대폰을 쳐서 열기 켜기
+        </button>
+      ) : (
+        phone.receiving && <small>휴대폰을 똑똑 두드려도 열려요.</small>
+      )}
+      {phase === "done" && (
+        <>
+          <p className="answerKey">
+            <b>여</b> 여자화장실에만 기록 · <b>–</b> 설치 기록 없음 · <b>?</b>{" "}
+            위치 미기재
+          </p>
+          <small>등록 기록과 실제 설치 여부는 다를 수 있어요.</small>
+          {hasReply && <Results doors={answered} slug={slug} />}
+        </>
+      )}
+    </div>
+  );
+}

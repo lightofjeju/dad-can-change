@@ -40,7 +40,118 @@ import {
 import { Start, Citations, ShareFact, DatedText } from "./Visit";
 import { Hall } from "./Doors";
 import { Arms, Source, MiniDoor, TownPicker } from "./Shell";
-import { SourceLine } from "./PlaceSource";
+import { QuestionSource, SourceLine } from "./PlaceSource";
+import { AnswerWall } from "./AnswerWall";
+
+function QuestionScene({
+  rows,
+  slug,
+  home = false,
+}: {
+  rows: Question[];
+  slug: string;
+  home?: boolean;
+}) {
+  const groups = [...new Set(rows.map((q) => q.slug))].map((key) => {
+    const questions = rows
+      .filter((q) => q.slug === key)
+      .sort((a, b) => b.week.localeCompare(a.week));
+    const matched = new Set(
+      questions.flatMap((q) => q.names.map((n) => lookup.get(n))),
+    );
+    return {
+      ...cite(questions[0]),
+      questions,
+      items: places.filter((p) => matched.has(p)),
+    };
+  });
+  const current =
+    groups.find((q) => q.slug === slug) ??
+    groups.find((q) => q.items.length >= 5) ??
+    groups[0];
+  if (!current) return null;
+  const doors = current.items.map((p) => {
+    const r = primary(p.rooms, p.name);
+    return {
+      name: p.name,
+      region: p.region,
+      room: r.name,
+      date: r.date,
+      kind: r.kind,
+      week: references(p, current.questions)[0].week,
+    };
+  });
+  const dates = current.items
+    .flatMap((p) => p.rooms.map((r) => r.date))
+    .filter(Boolean)
+    .sort();
+  const weeks = period(current.questions).weeks;
+  return (
+    <section className={home ? "wrap answerScene" : "answerScene"}>
+      {doors.length ? (
+        <>
+          <h1>
+            AI가 추천한 {doors.length}곳,
+            <br /> 아빠도 기저귀를 갈 수 있을까?
+          </h1>
+          <p className="answerQuestion">
+            AI에게 물은 말 <q>{current.text}</q>
+          </p>
+        </>
+      ) : (
+        <h1>{current.text}</h1>
+      )}
+      <div className="answerOrigin">
+        <QuestionSource slug={current.slug} text={current.text} short />
+        <small>
+          <time dateTime={weeks[0]}>{weeks[0]}</time>
+          {weeks.length > 1 && (
+            <>
+              ~
+              <time dateTime={current.week}>
+                {current.week.startsWith(weeks[0].slice(0, 5))
+                  ? current.week.slice(5)
+                  : current.week}
+              </time>
+            </>
+          )}{" "}
+          측정
+        </small>
+        <details>
+          <summary>질문 바꾸기</summary>
+          {groups
+            .filter((q) => q.items.length >= 5)
+            .map((q) => (
+              <div className="answerChoice" key={q.slug}>
+                <a href={"/q/" + q.slug}>{q.text}</a>
+                <Source slug={q.slug} week={q.week} />
+              </div>
+            ))}
+        </details>
+      </div>
+      <AnswerWall key={current.slug} slug={current.slug} doors={doors}>
+        <small>
+          행정안전부 공중화장실 등록 기록
+          {dates.length > 0 && (
+            <> · 기준일 {yearRange(dates[0], dates.at(-1)!)}</>
+          )}{" "}
+          · <time>{national.received}</time>에 받은 자료
+        </small>
+      </AnswerWall>
+      {home && (
+        <details>
+          <summary>추천 장소와 출처 보기</summary>
+          {doors.map((d) => (
+            <div className="answerChoice" key={d.name}>
+              <a href={pathFor(d.name)}>{d.name}</a>
+              <SourceLine name={d.name} slug={current.slug} week={d.week} />
+            </div>
+          ))}
+        </details>
+      )}
+    </section>
+  );
+}
 
 function stats(rows: Question[]) {
   const { total, men } = aggregate(rows);
@@ -68,8 +179,8 @@ function Findings({ rows }: { rows: Question[] }) {
         <div>
           <h2>추천 장소 {checked.length}곳의 교환대</h2>
           <p>
-            <time>{national.received}</time>에 받은 공중화장실 자료와 대조한
-            장소만 세었어요.
+            <time>{national.received}</time>에 받은 행정안전부 공중화장실 자료와
+            대조한 장소만 세었어요.
           </p>
           <div className="stats">
             {(["men", "women", "none"] as const).map((k) => (
@@ -163,22 +274,47 @@ export async function Destination({
       ),
     );
   const fresh = newcomers(rows);
+  const dates = checked
+    .flatMap((p) => p.rooms.map((r) => r.date))
+    .filter(Boolean)
+    .sort();
   const consecutive =
     latest &&
     weeks.length >= 4 &&
     Date.parse(latest) - Date.parse(weeks.at(-4)!) === 21 * 86400000;
   return (
     <main>
+      <QuestionScene rows={rows} slug="attractions-families-ko" home />
+      <section className="wrap answerTotal">
+        <p>
+          AI가 추천한 나들이 장소 가운데 공중화장실 자료와 대조한{" "}
+          {checked.length}곳 중 {checked.length - men}곳은 남자화장실에 교환대
+          기록이 없어요
+        </p>
+        <small>
+          행정안전부 등록 기록
+          {dates.length > 0 && (
+            <> · 기준일 {yearRange(dates[0], dates.at(-1)!)}</>
+          )}
+        </small>
+        <details>
+          <summary>
+            집계한 질문 {new Set(rows.map((q) => q.slug)).size}개
+          </summary>
+          <Citations rows={rows.map(cite)} />
+        </details>
+      </section>
       <Start
+        below
         initial={initial}
         choices={choices}
-        lead={`AI가 추천한 나들이 장소 ${checked.length}곳 중 ${checked.length - men}곳은 남자화장실에 교환대 기록이 없어요`}
         weeks={weeks.length}
         findings={<Findings rows={rows} />}
         survey={stats(rows)}
       >
-        <section className="wrap neighborhood">
+        <section className="wrap neighborhood" id="neighborhood">
           <TownPicker />
+          <small>행정안전부 공중화장실 등록 기록 기준이에요.</small>
           <div
             className="comparison"
             aria-label="남자화장실에 교환대 기록이 있는 곳 비교"
@@ -219,7 +355,7 @@ export async function Destination({
               추천한 곳 {fresh.length}곳
             </h2>
             <small>
-              <time>{latest}</time> 측정 주{partial} · 공중화장실은{" "}
+              <time>{latest}</time> 측정 주{partial} · 행정안전부 공중화장실은{" "}
               <time>{national.received}</time>에 받은 자료
             </small>
             <div>
@@ -235,7 +371,10 @@ export async function Destination({
                         <small>{p.region}</small>
                       </span>
                     </a>
-                    <Source slug={q.slug} week={q.week} />
+                    <small>
+                      행정안전부 기준일 <time>{r.date}</time>
+                    </small>
+                    <SourceLine name={p.name} slug={q.slug} week={q.week} />
                   </div>
                 );
               })}
@@ -347,25 +486,23 @@ export async function Directory({
   );
   return (
     <main className="wrap directory">
-      <h1>{region ? slug : rows[0].text}</h1>
-      <p>
-        {region
-          ? "이 지역에서 확인한 장소"
-          : "AI 추천 중 공중화장실과 대조한 장소"}{" "}
-        {items.length}곳 · 공중화장실은 <time>{national.received}</time>에 받은
-        자료
-      </p>
-      <small>
-        {region ? (
-          <>
+      {region ? (
+        <>
+          <h1>{slug}</h1>
+          <p>
+            이 지역에서 확인한 장소 {items.length}곳 · 행정안전부 공중화장실은{" "}
+            <time>{national.received}</time>에 받은 자료
+          </p>
+          <small>
             <time>{latest}</time> 측정 주{partial}
-          </>
-        ) : (
-          <>
-            이 질문의 최근 측정 주 · <time>{period(rows).latest}</time>
-          </>
-        )}
-      </small>
+          </small>
+        </>
+      ) : (
+        <>
+          <QuestionScene rows={value} slug={slug} />
+          {items.length > 0 && <h2>한 곳씩 열어 보기</h2>}
+        </>
+      )}
       {town && (
         <a className="link townLink" href={townPath(town.name)}>
           {town.name} 교환대 {town.yes}곳 두드려 보기

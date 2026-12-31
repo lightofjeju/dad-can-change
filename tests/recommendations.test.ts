@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { summarize, sentence } from "../lib/core";
+import { classify, summarize, sentence } from "../lib/core";
 import {
   evidence,
   newcomers,
@@ -13,6 +13,32 @@ import {
 } from "../lib/catalog";
 
 const forest = lookup.get("서울숲")!;
+test("같은 시군구와 지역 밖의 공통 질문을 먼저 잇는다", () => {
+  const museum = lookup.get("경기도박물관")!;
+  assert.equal(nextPlace(museum, saved)?.region, museum.region);
+  const start = lookup.get("전주 한옥마을")!;
+  const next = nextPlace(start, saved)!;
+  const questions = new Set(references(start, saved).map((q) => q.slug));
+  assert.ok(references(next, saved).some((q) => questions.has(q.slug)));
+});
+test("모든 장소에서 두 번 안에 남자화장실 기록을 만나고 짧게 맴돌지 않는다", () => {
+  assert.equal(places.length, 126);
+  const men = places.filter((p) => classify(p.rooms) === "men");
+  for (const start of places) {
+    const visited = new Set([start.name]);
+    let current = start;
+    let opened = false;
+    for (let i = 1; i < men.length; i++) {
+      const next = nextPlace(current, saved);
+      assert.ok(next, current.name);
+      assert.ok(!visited.has(next.name), start.name + " / " + next.name);
+      visited.add(next.name);
+      if (classify(next.rooms) === "men") opened = true;
+      if (i === 2) assert.ok(opened, start.name);
+      current = next;
+    }
+  }
+});
 test("서울숲의 최근 원문과 출처, 다음 문", () => {
   const e = evidence(forest, saved);
   assert.equal(e.total, 15);

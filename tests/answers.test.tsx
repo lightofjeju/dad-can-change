@@ -1,0 +1,156 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { AnswerWall } from "../app/AnswerWall";
+import { places, references, saved } from "../lib/catalog";
+import { pathFor, primary, source, type Kind } from "../lib/core";
+
+const { window: w } = new JSDOM("<body></body>", { url: "https://localhost/" });
+Object.assign(globalThis, {
+  window: w,
+  document: w.document,
+  HTMLElement: w.HTMLElement,
+});
+const { render, fireEvent, cleanup, act } =
+  await import("@testing-library/react");
+const vibrations: number[][] = [];
+Object.defineProperty(navigator, "vibrate", {
+  value: (pattern: number[]) => vibrations.push(pattern),
+});
+test.afterEach(() => {
+  cleanup();
+  vibrations.length = 0;
+});
+
+const slug = "attractions-families-ko";
+const rows = saved.filter((q) => q.slug === slug);
+const doors = places
+  .filter((p) => references(p, rows).length)
+  .map((p) => {
+    const r = primary(p.rooms, p.name);
+    return {
+      name: p.name,
+      region: p.region,
+      room: r.name,
+      date: r.date,
+      kind: r.kind,
+      week: references(p, rows)[0].week,
+    };
+  });
+test("질문에 나온 장소마다 문 하나가 있고 대답하기 전에는 결과를 숨겨요", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const ui = render(<AnswerWall doors={doors} slug={slug} />);
+  assert.equal(
+    ui.container.querySelector(".answerStage button.answerKnock, .answerDoor"),
+    ui.getByText("똑똑 두드리기"),
+  );
+  const links = [...ui.container.querySelectorAll(".answerDoor")];
+  assert.equal(links.length, 39);
+  links.forEach((link, i) => {
+    assert.equal(link.getAttribute("href"), pathFor(doors[i].name));
+    assert.ok(link.getAttribute("aria-label")?.includes(doors[i].name));
+    assert.equal(link.getAttribute("data-kind"), null);
+  });
+  fireEvent.click(ui.getByText("똑똑 두드리기"));
+  act(() => t.mock.timers.tick(600));
+  assert.equal(ui.container.querySelectorAll("[data-kind]").length, 0);
+  assert.doesNotMatch(ui.container.textContent, /23곳/);
+  fireEvent.click(ui.getByText("똑똑 두드리기"));
+  act(() => t.mock.timers.tick(220));
+  assert.deepEqual(vibrations, [[40, 90, 40]]);
+  act(() => t.mock.timers.tick(1020));
+  const open = links.filter((link) => link.getAttribute("data-kind") === "men");
+  assert.equal(open.length, 23);
+  assert.ok(open.every((a) => a.querySelector("svg")));
+  assert.ok(ui.getByRole("status").textContent.includes("39곳 중 23곳"));
+  assert.deepEqual(
+    open.map((a) => a.getAttribute("href")),
+    doors
+      .filter((d) => d.kind === "men")
+      .map((d) => pathFor(d.name) + "#result"),
+  );
+  assert.ok(ui.getByText("남자화장실에 기록이 있는 23곳"));
+  assert.equal(
+    ui.getByText("기록이 있는 23곳 보기").getAttribute("href"),
+    "#answered",
+  );
+  const results = () => [...ui.container.querySelectorAll(".answerList li")];
+  assert.equal(results().length, 5);
+  fireEvent.click(ui.getByText(/18곳 더 보기/));
+  assert.equal(results().length, 23);
+  const first = doors.find((d) => d.kind === "men")!;
+  assert.ok(results()[0].textContent.includes(first.room));
+  assert.ok(results()[0].textContent.includes(first.date.slice(0, 4)));
+  assert.ok(
+    results()[0].querySelector('a[href^="https://map.naver.com/p/search/"]'),
+  );
+  assert.ok(results()[0].querySelector('a[href="' + source(slug) + '"]'));
+  fireEvent.change(ui.getByLabelText("지역"), {
+    target: { value: first.region },
+  });
+  assert.equal(
+    results().length,
+    doors.filter((d) => d.kind === "men" && d.region === first.region).length,
+  );
+  assert.ok(results().every((li) => li.textContent.includes(first.region)));
+  assert.ok(
+    ui.getByText("남자화장실에 기록이 있는 " + results().length + "곳"),
+  );
+  fireEvent.click(ui.getByText("다시"));
+  assert.equal(results().length, 0);
+  assert.equal(ui.container.querySelectorAll("[data-kind]").length, 0);
+  ui.unmount();
+  act(() => t.mock.timers.tick(2000));
+  assert.equal(vibrations.length, 1);
+});
+
+test("움직임을 줄이면 즉시 열리고 닫힌 문 세 종류를 구별해요", () => {
+  Object.assign(w, { matchMedia: () => ({ matches: true }) });
+  const kinds: Kind[] = ["women", "none", "unknown"];
+  const ui = render(
+    <AnswerWall
+      doors={kinds.map((kind, i) => ({ ...doors[i], kind }))}
+      slug={slug}
+    />,
+  );
+  fireEvent.click(ui.getByText("똑똑 두드리기"));
+  assert.ok(ui.getByRole("status").textContent.includes("모두 대답이 없어요"));
+  assert.equal(ui.container.querySelector("#answered"), null);
+  assert.equal(ui.queryByText("다시"), null);
+  assert.equal(
+    ui.getByText("우리 동네에서 찾기").getAttribute("href"),
+    "#neighborhood",
+  );
+  assert.deepEqual(vibrations, [[220]]);
+  assert.deepEqual(
+    [...ui.container.querySelectorAll(".answerDoor")].map((a) => a.textContent),
+    ["여", "–", "?"],
+  );
+  assert.equal(ui.container.querySelectorAll(".answerDoor svg").length, 0);
+});
+
+test("대조한 곳이 없으면 이름 목록으로 이어지고 소리 단추 둘은 같은 상태예요", async () => {
+  const { KnockSound } = await import("../app/KnockSound");
+  const ui = render(
+    <>
+      <AnswerWall doors={[]} slug={slug} />
+      <KnockSound />
+      <KnockSound />
+    </>,
+  );
+  assert.equal(
+    ui.getByText("AI가 추천한 장소 이름 보기").getAttribute("href"),
+    "#unchecked",
+  );
+  const sounds = ui.getAllByRole("button", { name: "노크 소리" });
+  fireEvent.click(sounds[0]);
+  assert.deepEqual(
+    sounds.map((b) => b.getAttribute("aria-pressed")),
+    ["true", "true"],
+  );
+  fireEvent.click(sounds[1]);
+  assert.deepEqual(
+    sounds.map((b) => b.getAttribute("aria-pressed")),
+    ["false", "false"],
+  );
+});

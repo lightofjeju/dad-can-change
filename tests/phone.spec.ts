@@ -85,11 +85,19 @@ async function measure(page: Page) {
       minFont: Math.min(...sizes),
       fontSizes: [...sizes].sort((a, b) => a - b),
       splitDates,
+      wall: box(".answerGrid"),
+      knock: box(".answerKnock"),
+      introHeight: Array.from(
+        document.querySelectorAll("main > .answerScene,main > .answerTotal"),
+      ).reduce((sum, el) => sum + el.getBoundingClientRect().height, 0),
       door: box(".hero .scene"),
       handle: box(".hero .handle"),
       alternative: box(".nearest strong"),
       result: box(".resultLead h2"),
       name: box(".primaryName"),
+      contact: box(".tools .actions > a:nth-child(2)"),
+      recommendation: box(".tools .recommendation b"),
+      source: box(".tools .recommendation .source"),
       directions: box(
         ".tools .noAlternative a, .tools .actions > a:first-child",
       ),
@@ -110,24 +118,46 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
     expect.soft(result.fontSizes.length, key).toBeLessThanOrEqual(6);
     expect.soft(result.splitDates, key).toEqual([]);
     if (state === "home" && result.width === 390) {
+      expect.soft(result.wall?.top, key).toBeLessThanOrEqual(330);
+      expect.soft(result.wall?.inside, key).toBe(true);
+      expect.soft(result.knock?.inside, key).toBe(true);
+      // 새 질문 영역을 제외한 기존 홈의 길이도 계속 검사한다.
+      expect
+        .soft(result.documentHeight - result.introHeight, key)
+        .toBeLessThanOrEqual(2600);
+    }
+    if (state === "place" && result.width === 390) {
       expect.soft(result.door?.top, key).toBeLessThanOrEqual(330);
       expect.soft(result.door?.inside, key).toBe(true);
       expect.soft(result.handle?.inside, key).toBe(true);
-      expect.soft(result.documentHeight, key).toBeLessThanOrEqual(2600);
     }
     if (state === "question")
       expect.soft(result.documentHeight, key).toBeLessThan(6000);
-    if (state.startsWith("open-") && [360, 390].includes(result.width)) {
-      if (state === "open-no")
+    if (state.startsWith("open-") && [320, 360, 390].includes(result.width)) {
+      if (state !== "open-yes")
         expect.soft(result.alternative?.inside, key).toBe(true);
-      expect.soft(result.scrollY, key).toBe(0);
-      for (const field of ["door", "result", "name", "directions"] as const)
+      if (state !== "open-home") expect.soft(result.scrollY, key).toBe(0);
+      for (const field of [
+        "door",
+        "result",
+        "name",
+        "directions",
+        "contact",
+      ] as const)
         expect.soft(result[field]?.inside, key + " " + field).toBe(true);
+      if (result.width === 390) {
+        expect.soft(result.recommendation?.inside, key).toBe(true);
+        expect.soft(result.source?.inside, key).toBe(true);
+        expect
+          .soft(result.recommendation!.top, key)
+          .toBeGreaterThanOrEqual(result.contact!.bottom);
+      }
     }
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [path, state] of [
     ["/", "home"],
+    [pathFor("전주 한옥마을"), "open-no"],
     [pathFor("서울숲"), "open-yes"],
     [townPath("제주특별자치도 서귀포시"), "seogwipo"],
     [townPath("서울특별시 마포구"), "mapo"],
@@ -146,7 +176,8 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
     for (const [width, height] of screens) {
       await page.setViewportSize({ width, height });
       await page.evaluate(() => window.scrollTo(0, 0));
-      if (state === "home" || state === "open-yes") {
+      if (state === "home" || state.startsWith("open-")) {
+        if (state === "open-no") await record("place");
         if (state === "home") {
           await record("home");
           await expect(page.locator(".comparison a")).toHaveCount(2);
@@ -170,14 +201,14 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
         const action = page.locator(".tools .actions > a").first();
         await expect(action).toHaveAttribute(
           "aria-label",
-          state === "home" ? /대신 갈 곳.*길찾기/ : /서울숲.*길찾기/,
+          state !== "open-yes" ? /대신 갈 곳.*길찾기/ : /서울숲.*길찾기/,
         );
-        await expect(page.locator(".resultLead .source")).toHaveText(
+        await expect(page.locator(".tools .recommendation .source")).toHaveText(
           "GenRank에서 장소 보기",
         );
-        if (state === "home")
+        if (state !== "open-yes")
           await expect(action).toHaveText("한바탕국민체육센터 길찾기");
-        await record(state === "home" ? "open-no" : state);
+        await record(state === "home" ? "open-home" : state);
         await page.keyboard.press("Space");
         await expect(door).toHaveAttribute("aria-expanded", "false");
       } else {
@@ -211,7 +242,7 @@ for (const ms of [16, 33])
       viewport: { width: 360, height: 721 },
     });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto(pathFor("전주 한옥마을"));
     await page.locator('[data-ready="true"]').waitFor();
     await expect(page.locator(".knockHint")).toHaveCount(0);
     const send = async (values: number[]) =>

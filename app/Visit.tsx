@@ -1,5 +1,5 @@
 "use client";
-import { useState, useContext, type ReactNode } from "react";
+import { useEffect, useRef, useState, useContext, type ReactNode } from "react";
 import { Ask, type AnswerStats } from "./Ask";
 import { Context, Arms } from "./Shell";
 import { Icon } from "./icons";
@@ -7,7 +7,7 @@ import { Proof, Recommendation, Count, Door, Memo } from "./Doors";
 import { PlaceSource, QuestionSource } from "./PlaceSource";
 import national from "../data/national.json";
 import { oldRecord, period, answerFact } from "@/lib/measurement";
-import { calendar } from "@/lib/calendar";
+import { calendar, outing } from "@/lib/calendar";
 import {
   labels,
   mapUrl,
@@ -24,12 +24,10 @@ export function Directions({
   room: r,
   alternative = false,
   place = r.placeName ?? "",
-  children,
 }: {
   room: Room;
   place?: string;
   alternative?: boolean;
-  children?: ReactNode;
 }) {
   const normalize = (s: string) => s.toLowerCase().replace(/\s/g, "");
   const target = normalize(r.name).includes(normalize(place))
@@ -44,7 +42,12 @@ export function Directions({
         rel="noreferrer"
       >
         <Icon name="map" />
-        {alternative ? r.name : place || r.name} 길찾기
+        <span>
+          <span className="mapName">
+            {alternative ? r.name : place || r.name}{" "}
+          </span>
+          길찾기
+        </span>
       </a>
       {r.phone ? (
         <a aria-label={target + " 전화 확인"} href={"tel:" + r.phone}>
@@ -62,7 +65,6 @@ export function Directions({
           연락처 찾기
         </a>
       )}
-      {children}
     </div>
   );
 }
@@ -148,6 +150,7 @@ export function DatedText({ text }: { text: string }) {
   );
 }
 export function Start({
+  below = false,
   initial,
   choices,
   lead,
@@ -156,6 +159,7 @@ export function Start({
   children,
   weeks,
 }: {
+  below?: boolean;
   initial: DestinationData;
   choices?: DestinationData[];
   findings?: ReactNode;
@@ -172,6 +176,7 @@ export function Start({
       <Visit
         key={p.name}
         {...current}
+        below={below}
         lead={lead}
         findings={findings}
         survey={survey}
@@ -221,6 +226,7 @@ export function Start({
   );
 }
 export function Visit({
+  below = false,
   place: p,
   other,
   referral,
@@ -233,6 +239,7 @@ export function Visit({
   weeks,
   children,
 }: {
+  below?: boolean;
   place: Place;
   other: Room[];
   referral: Referral;
@@ -254,15 +261,26 @@ export function Visit({
       "같은 " + (o.dong.match(/[동리읍면](?=\d+가$|$)/)?.[0] || "동"),
       "같은 시군구",
     ][priority(p.rooms, o)];
-  const { show, list, save, armKnown } = useContext(Context);
+  const { show, list, save, armKnown, now } = useContext(Context);
+  const hero = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false),
     [message, say] = useState(""),
     [manual, text] = useState("");
   const [openedOnce, rememberOpen] = useState(false);
   const saved = list.includes(p.name);
-  const dateText = queried
-    ? `오늘 조회했고, 기록 기준일은 ${r.date}이에요.`
-    : `${national.received}에 받은 자료로, 기록 기준일은 ${r.date}이에요.`;
+  const dateText =
+    `${r.date.slice(0, 4)}년 기록 · 기준일 ${r.date} · ` +
+    (queried ? "오늘 조회했어요." : `${national.received}에 받은 자료예요.`);
+  useEffect(() => {
+    if (window.location.hash === "#result") {
+      rememberOpen(true);
+      setOpen(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (open && below)
+      hero.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
+  }, [open, below]);
   function toggle() {
     if (open) {
       setOpen(false);
@@ -312,29 +330,30 @@ export function Visit({
     await copy(value + "\n" + url, "화장실 정보와 주소를 복사했어요.");
   }
   function download() {
+    const current = new Date();
     const url = URL.createObjectURL(
-      new Blob([calendar(p.name, r)], { type: "text/calendar;charset=utf-8" }),
+      new Blob([calendar(p.name, r, current)], {
+        type: "text/calendar;charset=utf-8",
+      }),
     );
     const a = document.createElement("a");
     a.href = url;
     a.download = p.name + ".ics";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    say("토요일 오전 10시 일정 파일을 열어 달력에 추가하세요.");
+    say(outing(current).label + " 일정 파일을 열어 달력에 추가하세요.");
   }
   const originalActions = (
     <>
-      <Directions room={r} place={p.name}>
+      <div className="secondaryActions">
         <button onClick={share}>
           <Icon name="share" />
           공유
         </button>
-        <button
-          className={saved ? "calendarReady" : undefined}
-          onClick={download}
-        >
+        <button onClick={download}>
           <Icon name="calendar" />
-          {saved ? "토요일 달력 받기" : "토요일 달력"}
+          {now && outing(now).label + " "}
+          {saved ? "달력 받기" : "달력"}
         </button>
         <button
           className="save"
@@ -359,7 +378,7 @@ export function Visit({
             관리기관에 보낼 문구 복사
           </button>
         )}
-      </Directions>
+      </div>
       {message && <p role="status">{message}</p>}
       {manual && (
         <textarea
@@ -373,16 +392,22 @@ export function Visit({
   );
   return (
     <>
-      <section className={"hero wrap" + (open ? " active" : "")}>
+      <section ref={hero} className={"hero wrap" + (open ? " active" : "")}>
         <div className="intro">
-          <h1>
-            아빠도 기저귀를 <br />
-            <em>갈 수 있을까?</em>
-          </h1>
-          <p className="lead">
-            {lead ??
-              "AI가 추천한 나들이 장소에서 남자화장실에 교환대가 있는지 확인하세요."}
-          </p>
+          {below ? (
+            <h2>한 곳씩 두드려 보기</h2>
+          ) : (
+            <>
+              <h1>
+                아빠도 기저귀를 <br />
+                <em>갈 수 있을까?</em>
+              </h1>
+              <p className="lead">
+                {lead ??
+                  "AI가 추천한 나들이 장소에서 남자화장실에 교환대가 있는지 확인하세요."}
+              </p>
+            </>
+          )}
           <div className="memo placeMemo">
             <button className="picker" onClick={() => show("search")}>
               <Icon name="pin" size={28} />
@@ -420,11 +445,6 @@ export function Visit({
         {open && (
           <section className="result">
             <div className="resultLead">
-              <Recommendation
-                name={p.name}
-                info={referral}
-                weeks={weeks ?? period(refs).weeks.length}
-              />
               <h2>{labels[r.kind]}</h2>
               <h3 className="primaryName">{r.name}</h3>
               <small>
@@ -434,36 +454,47 @@ export function Visit({
             <div
               className="tools"
               role="region"
-              aria-label={r.kind === "men" ? p.name : "대신 갈 곳"}
+              aria-label={first ? "대신 갈 곳" : p.name}
             >
-              {r.kind !== "men" && first && (
+              {first && (
                 <div className="nearest">
                   <h3>
                     대신 갈 곳 <span>· {basis(first)}</span>
                   </h3>
                   <strong>{first.name}</strong>
+                  <small>
+                    {first.date.slice(0, 4)}년 기록 · 기준일{" "}
+                    <time>{first.date}</time>
+                  </small>
                 </div>
               )}
+              {first ? (
+                <Directions room={first} alternative />
+              ) : (
+                <Directions room={r} place={p.name} />
+              )}
+              <Recommendation
+                name={p.name}
+                showName={!!first}
+                info={referral}
+                weeks={weeks ?? period(refs).weeks.length}
+              />
               {r.kind !== "men" && !first && (
                 <div className="noAlternative">
-                  <p>
-                    이 지역에서 대신 갈 만한 남자화장실은 기록으로 확인하지
-                    못했어요.
-                  </p>
+                  <small>
+                    이 지역에서 대신 갈 곳은 기록으로 확인하지 못했어요.
+                  </small>
                   <a className="next" href={mapUrl(p.region + " 유아휴게실")}>
                     유아휴게실 길찾기
                   </a>
                 </div>
               )}
               {first && (
-                <>
-                  <small>거리는 지도에서 확인하세요</small>
-                  <Directions room={first} alternative place={first.placeName}>
-                    <div className="nearDetail">
-                      <Details room={first} summary />
-                    </div>
-                  </Directions>
-                </>
+                <div className="nearDetail">
+                  <h3 className="recordHeading">대신 갈 곳 · {first.name}</h3>
+                  <small>거리는 지도에서 확인하세요.</small>
+                  <Details room={first} summary />
+                </div>
               )}
               {r.kind === "men" && originalActions}
             </div>
@@ -479,7 +510,10 @@ export function Visit({
               </h3>
               <Details room={r} summary />
               {r.kind !== "men" && (
-                <div className="originalTools">{originalActions}</div>
+                <div className="originalTools">
+                  {first && <Directions room={r} place={p.name} />}
+                  {originalActions}
+                </div>
               )}
 
               {records.length > 0 && (

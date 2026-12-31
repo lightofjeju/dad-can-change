@@ -42,7 +42,8 @@ w.HTMLDialogElement.prototype.close = function () {
 };
 w.HTMLElement.prototype.scrollTo = () => {};
 w.HTMLElement.prototype.setPointerCapture = () => {};
-const { render, fireEvent, cleanup } = await import("@testing-library/react");
+const { render, fireEvent, cleanup, act } =
+  await import("@testing-library/react");
 test.afterEach(() => {
   cleanup();
   w.localStorage.clear();
@@ -145,7 +146,7 @@ test("대릉원 쪽지와 벽 안내지, 첫 대안 이름과 이동 위치", ()
   );
   assert.match(
     ui.container.querySelector(".resultLead")!.textContent!,
-    /2026-12-31에 받은 자료로, 기록 기준일은/,
+    /\d{4}년 기록 · 기준일 \d{4}-\d\d-\d\d · 2026-12-31에 받은 자료/,
   );
   const name = "숭혜전 소공원 화장실";
   assert.equal(
@@ -277,7 +278,7 @@ test("서울숲에는 시설 안내 없이 근거 질문과 다음 문 표시", 
   assert.doesNotMatch(ui.container.textContent!, /큰 시설/);
   assert.match(
     ui.container.querySelector(".resultLead")!.textContent!,
-    /오늘 조회했고, 기록 기준일은 2023-12-20이에요/,
+    /2023년 기록 · 기준일 2023-12-20 · 오늘 조회했어요/,
   );
   assert.equal(
     ui.container.querySelector(".recommendation b")?.textContent,
@@ -320,6 +321,79 @@ test("지역을 기억해도 서버 HTML에는 전주 한옥마을의 원문과 
       (phone) => phone.textContent === "063-281-5123",
     ),
   );
+});
+test("아래에 둔 시작 화면은 서버 HTML부터 부제목과 장소만 보여 준다", () => {
+  const place = places[0];
+  const initial = {
+    place,
+    other: [],
+    referral: evidence(place, saved),
+    refs: references(place, saved),
+    notice: "저장본",
+    next: "/p/next",
+  };
+  const html = renderToStaticMarkup(
+    <Shell entries={[]} questions={[]} regions={[]}>
+      <Start below initial={initial} lead="소개 문장" />
+    </Shell>,
+  );
+  const doc = new JSDOM(html).window.document;
+  assert.equal(doc.querySelector("h1, .lead"), null);
+  assert.equal(
+    doc.querySelector(".intro h2")?.textContent,
+    "한 곳씩 두드려 보기",
+  );
+  assert.ok(doc.querySelector(".picker")?.textContent.includes(place.name));
+});
+test("열어 둔 달력 단추도 토요일 마지막 시각에 일요일로 넘어간다", (t) => {
+  t.mock.timers.enable({
+    apis: ["Date", "setTimeout"],
+    now: Date.parse("2027-01-02T16:59:59+09:00"),
+  });
+  const ui = screen("서울숲");
+  fireEvent.click(ui.getByRole("button", { name: /밀어서/ }));
+  assert.ok(ui.getByRole("button", { name: "1월 2일 토요일 17시 달력" }));
+  act(() => t.mock.timers.tick(1000));
+  assert.ok(ui.getByRole("button", { name: "1월 3일 일요일 10시 달력" }));
+});
+test("주말 바로가기는 문을 열고 길찾기와 전화 다음에 추천 근거를 둔다", (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2027-01-03T01:01:00Z"),
+  });
+  try {
+    for (const name of ["서울숲", "전주 한옥마을"]) {
+      w.history.replaceState(
+        null,
+        "",
+        "/p/" + encodeURIComponent(name) + "#result",
+      );
+      const ui = screen(name);
+      const result = ui.container.querySelector("#result")!;
+      const order = [
+        ...result.querySelectorAll(
+          ".resultLead h2,.primaryName,.tools .actions > a,.recommendation b,.recommendation .source,.save",
+        ),
+      ];
+      assert.deepEqual(
+        order.map((el) => el.tagName),
+        ["H2", "H3", "A", "A", "B", "A", "BUTTON"],
+      );
+      assert.match(order[2].getAttribute("aria-label")!, /길찾기/);
+      assert.match(order[3].getAttribute("href")!, /^tel:/);
+      if (name === "전주 한옥마을") {
+        assert.match(
+          result.querySelector(".nearest")!.textContent!,
+          /2025년 기록.*2025-01-02/,
+        );
+        assert.match(order[4].textContent!, /^전주 한옥마을 · AI 추천/);
+      }
+      assert.ok(ui.getByRole("button", { name: "1월 3일 일요일 11시 달력" }));
+      ui.unmount();
+    }
+  } finally {
+    w.history.replaceState(null, "", "/");
+  }
 });
 test("없는 주소와 오류 화면은 한국어로 장소 찾기를 연다", () => {
   for (const Page of [Missing, ErrorPage]) {
