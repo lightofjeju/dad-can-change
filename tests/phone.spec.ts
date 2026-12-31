@@ -238,6 +238,41 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
   writeFileSync("docs/phone.json", JSON.stringify(report, null, 2) + "\n");
 });
 
+test("320px에서 긴 이름과 자료에 없는 장소도 읽고 문을 뺄 수 있다", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/my");
+  await page.locator('[data-ready="true"]').waitFor();
+  await page
+    .locator("#own")
+    .fill("- 서울숲\n- 율동공원\n- 서귀포 별빛어린이자연생태체험박물관");
+  await page.getByRole("button", { name: "문 세우기" }).click();
+  await expect(page.locator(".answerDoor")).toHaveCount(3);
+  for (const done of [false, true]) {
+    if (done) await page.getByRole("button", { name: "똑똑 두드리기" }).click();
+    const result = await measure(page);
+    expect(result.overflow).toBe(0);
+    expect(result.minFont).toBeGreaterThanOrEqual(14);
+    expect(result.smallTargets).toEqual([]);
+    expect(result.splitDates).toEqual([]);
+  }
+  await expect(page.locator(".answerStatus")).toContainText(
+    "1곳은 공중화장실 자료에서 못 찾았어요",
+  );
+  const last = page.locator(".ownRecords li").last();
+  await expect(last.locator('a[href^="/t/"]')).toHaveAttribute(
+    "href",
+    townPath("제주특별자치도 서귀포시"),
+  );
+  await expect(last.locator('a[href^="https://map.naver.com/"]')).toHaveCount(
+    1,
+  );
+  await last.getByRole("button", { name: /문 빼기/ }).click();
+  await expect(page.locator(".answerDoor")).toHaveCount(2);
+});
+
 test("첫 화면도 휴대폰을 두 번 두드려 한꺼번에 연다", async ({ browser }) => {
   const context = await browser.newContext({
     ...devices["Galaxy S9+"],

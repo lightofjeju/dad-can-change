@@ -5,7 +5,14 @@ import { AnswerWall as Wall } from "../app/AnswerWall";
 import { Context } from "../app/Shell";
 import type { ComponentProps } from "react";
 import { places, references, saved } from "../lib/catalog";
-import { pathFor, primary, source, type Kind } from "../lib/core";
+import {
+  mapUrl,
+  pathFor,
+  primary,
+  source,
+  townPath,
+  type Kind,
+} from "../lib/core";
 
 const { window: w } = new JSDOM("<body></body>", { url: "https://localhost/" });
 Object.assign(globalThis, {
@@ -187,10 +194,7 @@ test("받은 답을 붙여 넣으면 그 답의 장소만 문으로 서고 못 �
   const own = doors.map((d) => ({ ...d, aliases: [], slug }));
   const ui = render(
     <Context.Provider value={settings}>
-      <OwnAnswer
-        doors={own}
-        unchecked={[{ name: "아침고요가족동물원", slug, week: doors[0].week }]}
-      />
+      <OwnAnswer doors={own} />
     </Context.Provider>,
   );
   const stand = (text: string) => {
@@ -205,19 +209,85 @@ test("받은 답을 붙여 넣으면 그 답의 장소만 문으로 서고 못 �
     doors.find((d) => d.kind === "women")!,
     doors.find((d) => d.kind === "men")!,
   ];
-  stand(`1. **${a.name}** 추천해요\n2. ${b.name}\n3. 아침고요가족동물원`);
+  stand(
+    `1. **${a.name}** 추천해요\n2. ${b.name}\n3. 수원 별빛상상놀이터\n4. 율동공원`,
+  );
+  await ui.findByText("똑똑 두드리기", {}, { timeout: 5000 });
   assert.deepEqual(
     [...ui.container.querySelectorAll(".answerDoor")].map((d) =>
       d.getAttribute("title"),
     ),
-    [a.name, b.name],
+    [a.name, b.name, "수원 별빛상상놀이터", "율동공원"],
   );
-  assert.ok(ui.getByText("아직 확인하지 못한 곳 1곳"));
+  assert.equal(ui.container.querySelector("[data-kind]"), null);
   fireEvent.click(ui.getByText("똑똑 두드리기"));
-  assert.ok(ui.getByText("2곳 중 1곳이 대답했어요"));
+  assert.match(
+    ui.getByRole("status").textContent,
+    /4곳 중 1곳이 대답했어요.*1곳은 공중화장실 자료에서 못 찾았어요/,
+  );
+  const missing = ui.container.querySelector(
+    '.answerDoor[data-kind="missing"]',
+  )!;
+  assert.match(
+    missing.getAttribute("aria-label")!,
+    /공중화장실 자료에서 못 찾았어요/,
+  );
+  const records = ui.container.querySelectorAll(".ownRecords li");
+  assert.ok(records[0].querySelector('a[href="' + source(slug) + '"]'));
+  assert.match(records[1].textContent, /측정 주/);
+  assert.equal(
+    records[2].querySelector("a[target]")?.getAttribute("href"),
+    mapUrl("수원 별빛상상놀이터 유아휴게실"),
+  );
+  assert.equal(
+    records[2].querySelector('a[href^="/t/"]')?.getAttribute("href"),
+    townPath("경기도 수원시"),
+  );
+  assert.doesNotMatch(
+    records[2].textContent,
+    /측정 주|GenRank|설치 기록 없음|기준일/,
+  );
+  assert.match(records[3].textContent, /행정안전부 기준일/);
+  assert.doesNotMatch(records[3].textContent, /측정 주|GenRank/);
+  fireEvent.click(ui.getByLabelText("수원 별빛상상놀이터 문 빼기"));
+  assert.equal(ui.container.querySelectorAll(".answerDoor").length, 3);
+  assert.match(ui.getByRole("status").textContent, /3곳 중 1곳이 대답했어요/);
   fireEvent.click(ui.getByText("다른 답 붙여 넣기"));
   stand("집에서 쉬세요.");
+  await ui.findByText("답에서 장소 이름을 찾지 못했어요");
   assert.equal(ui.container.querySelector(".answerDoor"), null);
-  assert.ok(ui.getByText("이 답에는 대조해 둔 장소가 없어요"));
   assert.ok(ui.getByText("우리 동네 두드려 보기"));
+});
+
+test("새 장소는 등록 자료만 표시하고, 자료에 없는 문만 남아도 설치 여부를 단정하지 않아요", async () => {
+  Object.assign(w, { matchMedia: () => ({ matches: true }) });
+  const { OwnAnswer } = await import("../app/OwnAnswer");
+  const ui = render(
+    <Context.Provider value={settings}>
+      <OwnAnswer doors={[]} />
+    </Context.Provider>,
+  );
+  fireEvent.change(ui.getByLabelText("또는 여기에 직접 붙여 넣기"), {
+    target: { value: "- 영랑호\n- 별빛상상놀이터\n- 새싹놀이터박물관" },
+  });
+  fireEvent.click(ui.getByText("문 세우기"));
+  await ui.findByText("똑똑 두드리기", {}, { timeout: 5000 });
+  fireEvent.click(ui.getByLabelText("새싹놀이터박물관 문 빼기"));
+  fireEvent.click(ui.getByText("똑똑 두드리기"));
+  assert.match(ui.getByRole("status").textContent, /2곳 중 1곳이 대답했어요/);
+  assert.ok(ui.getByText("영랑호 범바위"));
+  assert.equal(ui.container.querySelectorAll(".answerDoor svg").length, 1);
+  assert.equal(ui.container.querySelector(".sourceLine, .answerSave"), null);
+  assert.equal(ui.container.querySelector('a[href^="/t/"]'), null);
+  fireEvent.click(ui.getByLabelText("영랑호 문 빼기"));
+  assert.match(
+    ui.getByRole("status").textContent,
+    /교환대가 있는지는 알 수 없어요/,
+  );
+  assert.doesNotMatch(
+    ui.container.textContent!,
+    /설치 기록 없음|교환대 기록이 없어요/,
+  );
+  fireEvent.click(ui.getByLabelText("별빛상상놀이터 문 빼기"));
+  assert.ok(ui.getByText("문을 모두 뺐어요"));
 });

@@ -1,48 +1,106 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { mapUrl } from "@/lib/core";
-import { findPlaces } from "@/lib/own";
-import { AnswerWall, type Answer } from "./AnswerWall";
+import { useContext, useRef, useState } from "react";
+import { mapUrl, pathFor, townPath } from "@/lib/core";
+import { readAnswer, type Standing } from "@/lib/own";
+import { AnswerWall, doorLabels, type Answer } from "./AnswerWall";
 import { Icon } from "./icons";
-import { QuestionSource } from "./PlaceSource";
-import { TownPicker } from "./Shell";
+import { SourceLine } from "./PlaceSource";
+import { Context, TownPicker } from "./Shell";
 
 export type OwnDoor = Answer & { aliases: string[]; slug: string };
-type Missing = { name: string; slug: string; week: string };
+function RecordDetail({ door }: { door: Standing }) {
+  const { name, kind, region, slug, date, week, room, several } = door;
+  const { list, save } = useContext(Context);
+  if (kind === "missing")
+    return (
+      <>
+        <strong>
+          {several
+            ? "같은 이름이 여러 곳에 있어 고르지 못했어요"
+            : doorLabels.missing}
+        </strong>
+        <div className="ownLinks">
+          <a
+            href={mapUrl(name + " 유아휴게실")}
+            aria-label={name + " 유아휴게실 찾기"}
+            target="_blank"
+            rel="noreferrer"
+          >
+            네이버 지도에서 유아휴게실 찾기
+          </a>
+          {region && <a href={townPath(region)}>{region} 문 두드리기</a>}
+        </div>
+      </>
+    );
+  return (
+    <>
+      <strong>{doorLabels[kind]}</strong>
+      {room && room !== name && <div>{room}</div>}
+      <small>
+        {region} · 행정안전부 기준일 <time>{date}</time>
+      </small>
+      {slug && <SourceLine name={name} slug={slug} week={week} />}
+      {kind === "men" && (
+        <div className="ownLinks">
+          <a
+            href={mapUrl(region + " " + name)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={name + " 길찾기"}
+          >
+            길찾기
+          </a>
+          {slug && (
+            <button
+              className="answerSave"
+              aria-label={name + " 이번 주말에 담기"}
+              aria-pressed={list.includes(name)}
+              onClick={() => save(name, kind)}
+            >
+              {list.includes(name) ? "담음" : "담기"}
+            </button>
+          )}
+        </div>
+      )}
+      {kind !== "men" && !slug && region && (
+        <div className="ownLinks">
+          <a href={townPath(region)}>{region} 문 두드리기</a>
+        </div>
+      )}
+    </>
+  );
+}
 
-export function OwnAnswer({
-  doors,
-  unchecked,
-}: {
-  doors: OwnDoor[];
-  unchecked: Missing[];
-}) {
+export function OwnAnswer({ doors }: { doors: OwnDoor[] }) {
   const [text, setText] = useState("");
   const [message, say] = useState("");
-  const [result, setResult] = useState<{
-    found: string[];
-    missing: string[];
-  }>();
+  const [result, setResult] = useState<Standing[]>();
+  const [loading, setLoading] = useState(false);
+  const [removed, setRemoved] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
-  function stand(value: string) {
+  async function stand(value: string) {
     if (!value.trim()) {
       say("AI가 준 답을 먼저 붙여 넣어 주세요.");
       input.current?.focus();
       return;
     }
-    say("");
-    setResult(
-      findPlaces(
-        value,
-        doors,
-        unchecked.map((e) => e.name),
-      ),
-    );
+    setLoading(true);
+    say("공중화장실 자료에서 찾고 있어요.");
+    try {
+      const { default: index } = await import("@/data/facilities.json");
+      setResult(readAnswer(value, doors, index));
+      setRemoved(false);
+      say("");
+    } catch {
+      say("자료를 확인하지 못했어요. 잠시 후 다시 눌러 주세요.");
+    } finally {
+      setLoading(false);
+    }
   }
   async function paste() {
     try {
-      const value = await navigator.clipboard.readText();
+      const value = (await navigator.clipboard.readText()).slice(0, 20000);
       setText(value);
       stand(value);
     } catch {
@@ -53,7 +111,7 @@ export function OwnAnswer({
   if (!result)
     return (
       <div className="ownForm">
-        <button className="answerKnock" onClick={paste}>
+        <button className="answerKnock" onClick={paste} disabled={loading}>
           복사한 답 붙여 넣기
         </button>
         <label htmlFor="own">또는 여기에 직접 붙여 넣기</label>
@@ -62,11 +120,16 @@ export function OwnAnswer({
           ref={input}
           rows={6}
           maxLength={20000}
+          readOnly={loading}
           value={text}
           placeholder="ChatGPT나 다른 AI가 추천한 나들이 장소 답"
           onChange={(e) => setText(e.target.value)}
         />
-        <button className="answerMore" onClick={() => stand(text)}>
+        <button
+          className="answerMore"
+          onClick={() => stand(text)}
+          disabled={loading}
+        >
           문 세우기
         </button>
         <p role="status">{message}</p>
@@ -75,46 +138,58 @@ export function OwnAnswer({
         </small>
       </div>
     );
-  const standing = result.found.map((n) => doors.find((d) => d.name === n)!);
-  const missing = result.missing.map((n) =>
-    unchecked.find((e) => e.name === n)!,
-  );
   return (
     <div className="ownResult">
-      {standing.length ? (
-        <AnswerWall key={result.found.join()} doors={standing} slug="" />
+      {result.length ? (
+        <AnswerWall
+          doors={result}
+          slug=""
+          ownRecords={(done) => (
+            <div className="answerResults">
+              <h2 id="answered" tabIndex={-1}>
+                {done ? "장소별 결과" : "답에서 찾은 장소"} {result.length}곳
+              </h2>
+              <small>잘못 읽은 장소는 목록에서 뺄 수 있어요.</small>
+              <ul className="ownRecords">
+                {result.map((door, i) => (
+                  <li
+                    key={door.region + ":" + door.name}
+                    id={"own-" + i}
+                    tabIndex={-1}
+                  >
+                    <div className="ownName">
+                      {door.slug ? (
+                        <a href={pathFor(door.name) + (done ? "#result" : "")}>
+                          {door.name}
+                        </a>
+                      ) : (
+                        <b>{door.name}</b>
+                      )}
+                      <button
+                        aria-label={door.name + " 문 빼기"}
+                        onClick={() => {
+                          setResult(result.filter((_, at) => i !== at));
+                          setRemoved(true);
+                        }}
+                      >
+                        빼기
+                      </button>
+                    </div>
+                    {done && <RecordDetail door={door} />}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        />
       ) : (
         <div className="ownEmpty">
-          <h2>이 답에는 대조해 둔 장소가 없어요</h2>
-          <p>
-            지금은 나들이 장소 {doors.length}곳만 화장실 자료와 대조했어요.
-            가려는 동네의 공중화장실은 바로 볼 수 있어요.
-          </p>
+          <h2>
+            {removed ? "문을 모두 뺐어요" : "답에서 장소 이름을 찾지 못했어요"}
+          </h2>
+          <p>장소 이름을 한 줄에 하나씩 적어 보세요.</p>
           <TownPicker />
         </div>
-      )}
-      {missing.length > 0 && (
-        <details open={!standing.length}>
-          <summary>아직 확인하지 못한 곳 {missing.length}곳</summary>
-          {missing.map((e) => (
-            <div className="answerChoice" key={e.name}>
-              <a
-                href={mapUrl(e.name + " 유아휴게실")}
-                aria-label={e.name + " 유아휴게실 찾기"}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {e.name}
-              </a>
-              <QuestionSource
-                slug={e.slug}
-                label={e.name + " 추천 질문"}
-                short
-              />
-            </div>
-          ))}
-          <small>이름을 누르면 네이버 지도에서 유아휴게실을 찾아요.</small>
-        </details>
       )}
       <button
         className="link"

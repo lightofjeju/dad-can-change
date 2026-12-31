@@ -133,7 +133,7 @@
   background: var(--paper);
   border-radius: var(--s1);
 }
-.answerDoor:is(:focus-visible, :hover) {
+.answerDoor:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 1px;
 }
@@ -439,6 +439,56 @@ a.answerKnock {
 .ownScene details {
   text-align: left;
 }
+.ownRecords {
+  list-style: none;
+  padding: 0;
+  margin: var(--s2) 0;
+}
+.ownRecords li {
+  padding-block: var(--s2);
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 72px;
+}
+.ownName {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s2);
+  align-items: center;
+  font-size: var(--fs18);
+}
+.ownName a {
+  justify-content: start;
+}
+.ownName button {
+  font-size: var(--fs14);
+  color: var(--muted);
+}
+.ownLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  align-items: center;
+}
+.ownName a,
+.ownLinks a {
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: var(--s1);
+}
+.ownLinks .answerSave {
+  padding-inline: var(--s3);
+}
+.ownResult .answerDoor[data-kind="missing"] span {
+  background: var(--paper);
+  color: var(--ink);
+  border-style: dashed;
+}
+.ownResult .answerDoor[data-kind="missing"]::before {
+  border-color: transparent;
+}
+.ownResult .answerDoor[data-kind="missing"] span::after {
+  background: var(--muted);
+}
 @media (max-width: 720px) {
   .answerMoreWays {
     justify-content: space-between;
@@ -458,7 +508,7 @@ a.answerKnock {
 }
 /* 문이 몇 개뿐이면 크게 세우고 아래에 장소 이름을 붙인다. */
 .answerGrid[data-named] {
-  grid-template-columns: repeat(auto-fit, minmax(96px, 120px));
+  grid-template-columns: repeat(auto-fit, minmax(88px, 120px));
   justify-content: center;
   gap: 0 var(--s2);
 }
@@ -479,6 +529,24 @@ a.answerKnock {
   bottom: auto;
   top: 34px;
   width: 42px;
+}
+/* 문이 많아도 두드리는 단추가 첫 화면에 들어오게 세 칸으로 줄인다. */
+.answerGrid[data-named="many"] {
+  grid-template-columns: repeat(3, minmax(0, 120px));
+}
+.answerGrid[data-named="many"] .answerDoor {
+  padding-top: 64px;
+}
+.answerGrid[data-named="many"] .answerDoor::before,
+.answerGrid[data-named="many"] .answerDoor span {
+  inset-inline-start: calc(50% - 25px);
+  width: 50px;
+  height: 64px;
+}
+.answerGrid[data-named="many"] .answerDoor svg {
+  right: calc(50% - 21px);
+  top: 26px;
+  width: 34px;
 }
 .answerDoor b {
   display: block;

@@ -731,7 +731,7 @@
   "1280x900/home": {
     "width": 1280,
     "height": 900,
-    "documentHeight": 3369,
+    "documentHeight": 3413,
     "scrollY": 0,
     "overflow": 0,
     "minTap": 44,
@@ -760,17 +760,17 @@
       "right": 840,
       "inside": true
     },
-    "introHeight": 991.9375,
+    "introHeight": 1035.9375,
     "door": {
-      "top": 1096.9375,
-      "bottom": 1631.9375,
+      "top": 1140.9375,
+      "bottom": 1675.9375,
       "left": 628.890625,
       "right": 1196,
       "inside": false
     },
     "handle": {
-      "top": 1354.5,
-      "bottom": 1416.875,
+      "top": 1398.5,
+      "bottom": 1460.875,
       "left": 1007.421875,
       "right": 1035.765625,
       "inside": false
@@ -786,8 +786,8 @@
   "1280x900/open-home": {
     "width": 1280,
     "height": 900,
-    "documentHeight": 4036,
-    "scrollY": 1045,
+    "documentHeight": 4080,
+    "scrollY": 1089,
     "overflow": 0,
     "minTap": 44,
     "smallTargets": [],
@@ -802,20 +802,20 @@
     ],
     "splitDates": [],
     "wall": {
-      "top": -729.21875,
-      "bottom": -369.21875,
+      "top": -773.21875,
+      "bottom": -413.21875,
       "left": 260,
       "right": 1020,
       "inside": false
     },
     "knock": {
-      "top": -353.21875,
-      "bottom": -301.21875,
+      "top": -397.21875,
+      "bottom": -345.21875,
       "left": 492,
       "right": 840,
       "inside": false
     },
-    "introHeight": 991.9375,
+    "introHeight": 1035.9375,
     "door": {
       "top": 35.9375,
       "bottom": 432.15625,
@@ -2962,7 +2962,7 @@
   "1280x900/question": {
     "width": 1280,
     "height": 900,
-    "documentHeight": 3882,
+    "documentHeight": 3926,
     "scrollY": 0,
     "overflow": 0,
     "minTap": 44,
@@ -2990,7 +2990,7 @@
       "right": 840,
       "inside": true
     },
-    "introHeight": 761.46875,
+    "introHeight": 805.46875,
     "door": null,
     "handle": null,
     "alternative": null,

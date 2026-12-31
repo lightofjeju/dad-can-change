@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { labels, mapUrl, pathFor, type Kind } from "@/lib/core";
+import type { Standing } from "@/lib/own";
 import { KnockSound, playKnock } from "./KnockSound";
 import { SourceLine } from "./PlaceSource";
 import { Context } from "./Shell";
@@ -25,7 +26,17 @@ export type Answer = {
   slug?: string;
 };
 type Props = { doors: Answer[]; slug: string };
-const marks = { women: "여", none: "–", unknown: "?" };
+const marks = { women: "여", none: "–", unknown: "?", missing: "…" };
+const legend = {
+  women: "여자화장실에만 기록",
+  none: "설치 기록 없음",
+  unknown: "위치 미기재",
+  missing: "공중화장실 자료에서 못 찾음",
+};
+export const doorLabels = {
+  ...labels,
+  missing: "공중화장실 자료에서 못 찾았어요",
+};
 const firstPage = 5;
 // 이만큼까지는 문을 크게 세우고 장소 이름을 붙인다.
 const named = 12;
@@ -129,12 +140,22 @@ export function AnswerWall({
   doors,
   slug,
   children,
-}: Props & { children?: ReactNode }) {
+  ownRecords,
+}: {
+  doors: Standing[];
+  slug: string;
+  children?: ReactNode;
+  ownRecords?: (done: boolean) => ReactNode;
+}) {
   const [phase, setPhase] = useState<"ready" | "wave" | "opening" | "done">(
     "ready",
   );
   const button = useRef<HTMLButtonElement>(null);
-  const answered = doors.filter((d) => d.kind === "men");
+  const answered = doors.filter((d): d is Answer => d.kind === "men");
+  const missing = doors.filter((d) => d.kind === "missing").length;
+  const keys = (Object.keys(marks) as (keyof typeof marks)[]).filter((kind) =>
+    ownRecords ? doors.some((d) => d.kind === kind) : kind !== "missing",
+  );
   const hasReply = answered.length > 0;
   const revealing = phase === "opening" || phase === "done";
   const busy = phase === "wave" || phase === "opening";
@@ -184,20 +205,24 @@ export function AnswerWall({
         {phase === "done" ? (
           <>
             <strong>
-              {hasReply
+              {hasReply || ownRecords
                 ? `${doors.length}곳 중 ${answered.length}곳이 대답했어요`
                 : `${doors.length}곳 모두 대답이 없어요`}
-            </strong>
-            {hasReply
-              ? "열린 곳은 남자화장실에 교환대 기록이 있어요."
-              : "남자화장실에 교환대 기록이 있는 곳이 없어요."}
+            </strong>{" "}
+            {missing
+              ? `${missing}곳은 공중화장실 자료에서 못 찾았어요. 교환대가 있는지는 알 수 없어요.`
+              : hasReply
+                ? "열린 곳은 남자화장실에 교환대 기록이 있어요."
+                : "남자화장실에 교환대 기록이 있는 곳이 없어요."}
           </>
         ) : (
           <>
             <strong>
               {phase === "ready" ? "한꺼번에 두드려 보세요" : "똑똑…"}
             </strong>
-            화장실 자료와 대조한 곳이에요. 기록이 있으면 열려요.
+            {ownRecords
+              ? "남자화장실에 교환대 기록이 있으면 문이 열려요."
+              : "화장실 자료와 대조한 곳이에요. 기록이 있으면 열려요."}
           </>
         )}
       </div>
@@ -213,11 +238,13 @@ export function AnswerWall({
           {phase === "done" ? (
             <a
               className="answerKnock"
-              href={hasReply ? "#answered" : "/#neighborhood"}
+              href={hasReply || ownRecords ? "#answered" : "/#neighborhood"}
             >
-              {hasReply
-                ? `기록이 있는 ${answered.length}곳 보기`
-                : "우리 동네에서 찾기"}
+              {ownRecords
+                ? "장소별 결과 보기"
+                : hasReply
+                  ? `기록이 있는 ${answered.length}곳 보기`
+                  : "우리 동네에서 찾기"}
             </a>
           ) : (
             <button
@@ -232,18 +259,26 @@ export function AnswerWall({
         </div>
         <div
           className="answerGrid"
-          data-named={doors.length <= named || undefined}
+          data-named={
+            doors.length > named ? undefined : doors.length > 6 ? "many" : "few"
+          }
         >
           {doors.map((d, i) => {
             const position = i / Math.max(1, doors.length - 1);
             return (
               <a
-                key={d.name}
-                href={pathFor(d.name) + (revealing ? "#result" : "")}
+                key={d.region + ":" + d.name}
+                href={
+                  ownRecords && !d.slug
+                    ? "#own-" + i
+                    : pathFor(d.name) + (revealing ? "#result" : "")
+                }
                 aria-label={
                   d.name +
                   (revealing
-                    ? " · " + labels[d.kind] + " · 기준일 " + d.date
+                    ? " · " +
+                      doorLabels[d.kind] +
+                      (d.date ? " · 기준일 " + d.date : "")
                     : " 문")
                 }
                 title={d.name}
@@ -290,14 +325,21 @@ export function AnswerWall({
       )}
       {phase === "done" && (
         <>
-          <p className="answerKey">
-            <b>여</b> 여자화장실에만 기록 · <b>–</b> 설치 기록 없음 · <b>?</b>{" "}
-            위치 미기재
-          </p>
+          {keys.length > 0 && (
+            <p className="answerKey">
+              {keys.map((kind, i) => (
+                <span key={kind}>
+                  {i > 0 && " · "}
+                  <b>{marks[kind]}</b> {legend[kind]}
+                </span>
+              ))}
+            </p>
+          )}
           <small>등록 기록과 실제 설치 여부는 다를 수 있어요.</small>
-          {hasReply && <Results doors={answered} slug={slug} />}
+          {hasReply && !ownRecords && <Results doors={answered} slug={slug} />}
         </>
       )}
+      {ownRecords?.(phase === "done")}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { places, lookup, national, references } from "@/lib/catalog";
+import { places, national, references, saved } from "@/lib/catalog";
 import { primary } from "@/lib/core";
-import { cite, measuredRows, yearRange } from "@/lib/measurement";
+import { cite, measuredRows } from "@/lib/measurement";
 import { edition, origin } from "@/lib/server";
 import { OwnAnswer } from "../OwnAnswer";
 import { Citations } from "../Visit";
@@ -34,7 +34,7 @@ export function generateMetadata(): Metadata {
 export default async function Page() {
   const rows = measuredRows((await edition()).value);
   const doors = places.flatMap((p) => {
-    const q = references(p, rows)[0];
+    const q = references(p, rows)[0] ?? references(p, saved)[0];
     if (!q) return [];
     const r = primary(p.rooms, p.name);
     return [
@@ -50,19 +50,6 @@ export default async function Page() {
       },
     ];
   });
-  const dates = doors
-    .map((d) => d.date)
-    .filter(Boolean)
-    .sort();
-  const unchecked = [
-    ...new Map(
-      rows.flatMap(({ slug, week, names }) =>
-        names
-          .filter((n) => !lookup.has(n))
-          .map((name) => [name, { name, slug, week }] as const),
-      ),
-    ).values(),
-  ];
   return (
     <main>
       <section className="wrap answerScene ownScene">
@@ -74,14 +61,14 @@ export default async function Page() {
           나들이 갈 곳을 추천받은 답을 그대로 붙여 넣으세요. 답에 나온 장소마다
           문이 서요.
         </p>
-        <OwnAnswer doors={doors} unchecked={unchecked} />
+        <OwnAnswer doors={doors} />
         <details>
-          <summary>대조해 둔 장소 {doors.length}곳은 어디서 왔나요?</summary>
+          <summary>장소와 화장실 기록은 어디서 왔나요?</summary>
           <p>
-            GenRank.com의 나들이 질문에 AI가 추천한 곳 중 행정안전부 공중화장실
-            자료와 대조한 곳이에요. 화장실 자료는{" "}
-            <time>{national.received}</time>에 받았고, 행정안전부 기준일은
-            장소마다 달라요({yearRange(dates[0], dates.at(-1)!)}).
+            GenRank.com의 나들이 질문에 AI가 추천한 {doors.length}곳은 미리
+            대조해 뒀어요. 나머지는 행정안전부 공중화장실 자료에서 이름과 지역을
+            확인해요. 화장실 자료는 <time>{national.received}</time>에 받았고,
+            행정안전부 기준일은 장소마다 달라요.
           </p>
           <Citations rows={rows.map(cite)} />
         </details>

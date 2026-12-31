@@ -317,9 +317,13 @@ test("받은 AI 답을 붙여 넣어 두드리고, 대답한 곳을 목록에서
     ),
   );
   await page.getByRole("button", { name: "복사한 답 붙여 넣기" }).tap();
-  await expect(page.locator(".answerDoor")).toHaveCount(2);
-  await expect(page.getByText("아직 확인하지 못한 곳 1곳")).toBeVisible();
+  await expect(page.locator(".answerDoor")).toHaveCount(3);
   await page.getByRole("button", { name: "똑똑 두드리기" }).tap();
+  await expect(page.locator(".answerStatus")).toContainText(
+    "3곳 중 1곳이 대답했어요",
+  );
+  await page.getByRole("button", { name: "에버랜드 문 빼기" }).tap();
+  await expect(page.locator(".answerDoor")).toHaveCount(2);
   await expect(page.locator(".answerStatus")).toContainText(
     "2곳 중 1곳이 대답했어요",
   );
