@@ -234,6 +234,45 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
   writeFileSync("docs/phone.json", JSON.stringify(report, null, 2) + "\n");
 });
 
+test("첫 화면도 휴대폰을 두 번 두드려 한꺼번에 연다", async ({ browser }) => {
+  const context = await browser.newContext({
+    ...devices["Galaxy S9+"],
+    viewport: { width: 360, height: 721 },
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  await page.locator('[data-ready="true"]').first().waitFor();
+  const send = (values: number[]) =>
+    page.evaluate((values) => {
+      for (const [i, z] of values.entries()) {
+        const event = new Event("devicemotion");
+        Object.defineProperties(event, {
+          timeStamp: { value: 1000 + i * 16 },
+          acceleration: { value: { x: 0, y: 0, z } },
+        });
+        window.dispatchEvent(event);
+      }
+    }, values);
+  await expect
+    .poll(async () => {
+      await send([0]);
+      return page.getByText("휴대폰을 똑똑 두드려도 열려요.").count();
+    })
+    .toBe(1);
+  const quiet = Array(8).fill(0);
+  await send([...quiet, 16, ...quiet, 16, ...quiet]);
+  await expect(page.locator(".answerStatus")).toContainText(
+    "39곳 중 23곳이 대답했어요",
+  );
+  await expect(page.locator('.answerDoor[data-kind="men"]')).toHaveCount(23);
+  // 아래쪽 장소 문은 화면 밖이라 함께 열리지 않는다.
+  await expect(page.locator(".hero .scene")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await context.close();
+});
+
 for (const ms of [16, 33])
   test("휴대폰을 두 번 두드려 열기 " + ms + "ms", async ({ browser }) => {
     // 안드로이드 크롬처럼 띄운다. 컴퓨터에서는 센서를 듣지 않는다.
