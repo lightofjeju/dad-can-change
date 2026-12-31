@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { AnswerWall } from "../app/AnswerWall";
+import { AnswerWall as Wall } from "../app/AnswerWall";
+import { Context } from "../app/Shell";
+import type { ComponentProps } from "react";
 import { places, references, saved } from "../lib/catalog";
 import { pathFor, primary, source, type Kind } from "../lib/core";
 
@@ -21,6 +23,19 @@ test.afterEach(() => {
   cleanup();
   vibrations.length = 0;
 });
+
+const saves: unknown[][] = [];
+const settings = {
+  list: ["국립과천과학관"],
+  save: (...args: unknown[]) => saves.push(args),
+  show: () => {},
+  town: "",
+} as unknown as ComponentProps<typeof Context.Provider>["value"];
+const AnswerWall = (props: ComponentProps<typeof Wall>) => (
+  <Context.Provider value={settings}>
+    <Wall {...props} />
+  </Context.Provider>
+);
 
 const slug = "attractions-families-ko";
 const rows = saved.filter((q) => q.slug === slug);
@@ -85,6 +100,15 @@ test("질문에 나온 장소마다 문 하나가 있고 대답하기 전에는 
     results()[0].querySelector('a[href^="https://map.naver.com/p/search/"]'),
   );
   assert.ok(results()[0].querySelector('a[href="' + source(slug) + '"]'));
+  // 목록에서 바로 이번 주말에 담고, 이미 담은 곳은 다르게 보인다.
+  fireEvent.click(ui.getByLabelText(first.name + " 이번 주말에 담기"));
+  assert.deepEqual(saves, [[first.name, "men"]]);
+  assert.equal(
+    ui
+      .getByLabelText("국립과천과학관 이번 주말에 담기")
+      .getAttribute("aria-pressed"),
+    "true",
+  );
   fireEvent.change(ui.getByLabelText("지역"), {
     target: { value: first.region },
   });
@@ -119,11 +143,13 @@ test("움직임을 줄이면 즉시 열리고 닫힌 문 세 종류를 구별해
   assert.equal(ui.queryByText("다시"), null);
   assert.equal(
     ui.getByText("우리 동네에서 찾기").getAttribute("href"),
-    "#neighborhood",
+    "/#neighborhood",
   );
   assert.deepEqual(vibrations, [[220]]);
   assert.deepEqual(
-    [...ui.container.querySelectorAll(".answerDoor")].map((a) => a.textContent),
+    [...ui.container.querySelectorAll(".answerDoor span")].map(
+      (a) => a.textContent,
+    ),
     ["여", "–", "?"],
   );
   assert.equal(ui.container.querySelectorAll(".answerDoor svg").length, 0);
@@ -153,4 +179,45 @@ test("대조한 곳이 없으면 이름 목록으로 이어지고 소리 단추 
     sounds.map((b) => b.getAttribute("aria-pressed")),
     ["false", "false"],
   );
+});
+
+test("받은 답을 붙여 넣으면 그 답의 장소만 문으로 서고 못 찾으면 동네로 잇는다", async () => {
+  Object.assign(w, { matchMedia: () => ({ matches: true }) });
+  const { OwnAnswer } = await import("../app/OwnAnswer");
+  const own = doors.map((d) => ({ ...d, aliases: [], slug }));
+  const ui = render(
+    <Context.Provider value={settings}>
+      <OwnAnswer
+        doors={own}
+        unchecked={[{ name: "아침고요가족동물원", slug, week: doors[0].week }]}
+      />
+    </Context.Provider>,
+  );
+  const stand = (text: string) => {
+    fireEvent.change(ui.getByLabelText("또는 여기에 직접 붙여 넣기"), {
+      target: { value: text },
+    });
+    fireEvent.click(ui.getByText("문 세우기"));
+  };
+  fireEvent.click(ui.getByText("문 세우기"));
+  assert.ok(ui.getByText(/먼저 붙여 넣어/));
+  const [a, b] = [
+    doors.find((d) => d.kind === "women")!,
+    doors.find((d) => d.kind === "men")!,
+  ];
+  stand(`1. **${a.name}** 추천해요\n2. ${b.name}\n3. 아침고요가족동물원`);
+  assert.deepEqual(
+    [...ui.container.querySelectorAll(".answerDoor")].map((d) =>
+      d.getAttribute("title"),
+    ),
+    [a.name, b.name],
+  );
+  assert.ok(ui.getByText("아직 확인하지 못한 곳 1곳"));
+  fireEvent.click(ui.getByText("똑똑 두드리기"));
+  assert.ok(ui.getByText("2곳 중 1곳이 대답했어요"));
+  fireEvent.click(ui.getByText("다른 답 붙여 넣기"));
+  stand("집에서 쉬세요.");
+  assert.equal(ui.container.querySelector(".answerDoor"), null);
+  assert.ok(ui.getByText("이 답에는 대조해 둔 장소가 없어요"));
+  assert.ok(ui.getByText("우리 동네 두드려 보기"));
 });

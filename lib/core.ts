@@ -178,7 +178,7 @@ function compactName(v: string) {
 
 // 별칭으로 새 장소를 추가하지 않는다. 이미 연결된 이름이 본문에도 나오는지
 // 확인할 때만 지역명 생략과 저장본에서 대조한 표기를 인정한다.
-const forms: Record<string, string[]> = {
+export const forms: Record<string, string[]> = {
   "강릉 옥계해변": ["옥계해변"],
   "춘천 소양강스카이워크": ["소양강스카이워크"],
   "단양 만천하스카이워크": ["만천하스카이워크"],

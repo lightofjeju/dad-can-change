@@ -40,3 +40,18 @@ test("목록은 월요일에 바뀌고 일정은 한국 시간으로 남은 주�
     assert.equal(instant("DTEND") - instant("DTSTART"), 7200000);
   }
 });
+test("달력에는 전날 저녁 8시 알림과 장소 주소가 들어가고, 이미 지났으면 알림을 뺀다", () => {
+  const p = places[0];
+  const file = (time: string) =>
+    calendar(
+      p.name,
+      p.rooms[0],
+      new Date(time),
+      "https://example.com/p/a",
+    ).replace(/\r\n /g, "");
+  const friday = file("2027-01-01T10:59:59Z");
+  assert.ok(friday.includes("TRIGGER;VALUE=DATE-TIME:20270101T110000Z"));
+  assert.ok(friday.includes("URL:https://example.com/p/a"));
+  assert.doesNotMatch(file("2027-01-01T11:00:00Z"), /VALARM/);
+  assert.doesNotMatch(file("2027-01-02T01:00:00Z"), /VALARM/);
+});

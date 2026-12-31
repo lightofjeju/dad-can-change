@@ -361,3 +361,132 @@ a.answerKnock {
     letter-spacing: -0.08em;
   }
 }
+/* 두드리는 단추 바로 아래: 내 답 붙여 넣기와 이번 주 새 추천 */
+.answerMoreWays {
+  display: flex;
+  justify-content: center;
+  gap: 0 var(--s4);
+}
+.answerMoreWays a {
+  min-height: var(--tap);
+  color: var(--teal);
+  font-size: var(--fs16);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: var(--s1);
+  white-space: nowrap;
+}
+.answerSave {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  gap: var(--s1);
+  min-height: var(--tap);
+  color: var(--teal);
+  border: 1px solid;
+  border-radius: var(--s2);
+}
+.answerSave[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--yellow);
+}
+.answerList li > .answerSave {
+  grid-column: 2;
+}
+.answerList li > div:not(.sourceLine),
+.answerList li > small {
+  grid-column: 1;
+}
+.answerRecord {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.answerRecord > a:first-child {
+  display: block;
+  padding-block: var(--s2);
+}
+.answerRecord small {
+  display: block;
+}
+.answerRecord .sourceLine {
+  grid-column: 1/-1;
+}
+.answerRecord .answerMap {
+  color: var(--teal);
+  font-size: var(--fs16);
+}
+.ownForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-width: 480px;
+  margin-inline: auto;
+  text-align: left;
+}
+.ownForm .answerKnock {
+  flex: none;
+}
+.ownForm textarea {
+  width: 100%;
+  padding: var(--s3);
+  font: inherit;
+  font-size: var(--fs16);
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--teal);
+  border-radius: var(--s3);
+  resize: vertical;
+}
+.ownScene details {
+  text-align: left;
+}
+@media (max-width: 720px) {
+  .answerMoreWays {
+    justify-content: space-between;
+  }
+  .answerMoreWays a {
+    font-size: var(--fs14);
+    letter-spacing: -0.03em;
+  }
+}
+@media (max-width: 720px) and (max-height: 700px) {
+  .bar {
+    min-height: 48px;
+  }
+  .answerScene .answerGrid {
+    row-gap: 2px;
+  }
+}
+/* 문이 몇 개뿐이면 크게 세우고 아래에 장소 이름을 붙인다. */
+.answerGrid[data-named] {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 120px));
+  justify-content: center;
+  gap: 0 var(--s2);
+}
+.answerGrid[data-named] .answerDoor {
+  height: auto;
+  max-width: none;
+  padding-top: 84px;
+}
+.answerGrid[data-named] .answerDoor::before,
+.answerGrid[data-named] .answerDoor span {
+  box-sizing: border-box;
+  inset: 0 auto auto calc(50% - 32px);
+  width: 64px;
+  height: 84px;
+}
+.answerGrid[data-named] .answerDoor svg {
+  right: calc(50% - 26px);
+  bottom: auto;
+  top: 34px;
+  width: 42px;
+}
+.answerDoor b {
+  display: block;
+  min-height: 48px;
+  padding-top: var(--s1);
+  color: var(--ink);
+  font-size: var(--fs14);
+  line-height: 1.35;
+  text-align: center;
+  word-break: keep-all;
+}

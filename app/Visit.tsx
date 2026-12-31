@@ -7,7 +7,7 @@ import { Proof, Recommendation, Count, Door, Memo } from "./Doors";
 import { PlaceSource, QuestionSource } from "./PlaceSource";
 import national from "../data/national.json";
 import { oldRecord, period, answerFact } from "@/lib/measurement";
-import { calendar, outing } from "@/lib/calendar";
+import { calendar, outing, reminder } from "@/lib/calendar";
 import {
   labels,
   mapUrl,
@@ -332,16 +332,23 @@ export function Visit({
   function download() {
     const current = new Date();
     const url = URL.createObjectURL(
-      new Blob([calendar(p.name, r, current)], {
-        type: "text/calendar;charset=utf-8",
-      }),
+      new Blob(
+        [calendar(p.name, r, current, location.origin + pathFor(p.name))],
+        {
+          type: "text/calendar;charset=utf-8",
+        },
+      ),
     );
     const a = document.createElement("a");
     a.href = url;
     a.download = p.name + ".ics";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    say(outing(current).label + " 일정 파일을 열어 달력에 추가하세요.");
+    say(
+      outing(current).label +
+        " 일정 파일을 열어 달력에 추가하세요." +
+        (reminder(current) ? " 전날 저녁 8시 알림도 넣었어요." : ""),
+    );
   }
   const originalActions = (
     <>

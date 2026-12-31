@@ -5,6 +5,7 @@ import { pathFor, regionPath } from "../lib/core";
 
 const paths = [
   "/",
+  "/my",
   ...places.map((p) => pathFor(p.name)),
   ...Array.from(new Set(places.map((p) => p.region)), regionPath),
   ...new Set(saved.map((q) => "/q/" + q.slug)),

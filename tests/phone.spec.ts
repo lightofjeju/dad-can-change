@@ -117,6 +117,9 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
     expect.soft(result.minFont, key).toBeGreaterThanOrEqual(14);
     expect.soft(result.fontSizes.length, key).toBeLessThanOrEqual(6);
     expect.soft(result.splitDates, key).toEqual([]);
+    // 가장 작은 화면에서도 문을 다 본 채로 두드릴 수 있다.
+    if (state === "home" && result.width <= 430)
+      expect.soft(result.knock?.inside, key).toBe(true);
     if (state === "home" && result.width === 390) {
       expect.soft(result.wall?.top, key).toBeLessThanOrEqual(330);
       expect.soft(result.wall?.inside, key).toBe(true);
@@ -162,6 +165,7 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
     [townPath("제주특별자치도 서귀포시"), "seogwipo"],
     [townPath("서울특별시 마포구"), "mapo"],
     ["/q/attractions-families-ko", "question"],
+    ["/my", "my"],
   ]) {
     await page.goto(path);
     await page.locator('[data-ready="true"]').waitFor();

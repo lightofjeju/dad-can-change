@@ -47,10 +47,12 @@ function QuestionScene({
   rows,
   slug,
   home = false,
+  fresh = "",
 }: {
   rows: Question[];
   slug: string;
   home?: boolean;
+  fresh?: string;
 }) {
   const groups = [...new Set(rows.map((q) => q.slug))].map((key) => {
     const questions = rows
@@ -130,6 +132,10 @@ function QuestionScene({
         </details>
       </div>
       <AnswerWall key={current.slug} slug={current.slug} doors={doors}>
+        <nav className="answerMoreWays" aria-label="다른 문">
+          <a href="/my">내가 받은 AI 답 두드리기</a>
+          {fresh && <a href="#fresh">{fresh}</a>}
+        </nav>
         <small>
           행정안전부 공중화장실 등록 기록
           {dates.length > 0 && (
@@ -140,10 +146,34 @@ function QuestionScene({
       </AnswerWall>
       {home && (
         <details>
-          <summary>추천 장소와 출처 보기</summary>
+          <summary>두드리지 않고 {doors.length}곳 기록 보기</summary>
           {doors.map((d) => (
-            <div className="answerChoice" key={d.name}>
-              <a href={pathFor(d.name)}>{d.name}</a>
+            <div className="answerChoice answerRecord" key={d.name}>
+              <a href={pathFor(d.name) + "#result"}>
+                {d.name}
+                <small>
+                  {compact[d.kind]} · {d.date.slice(0, 4)}년 기록
+                </small>
+              </a>
+              {d.kind === "men" ? (
+                <a
+                  className="answerMap"
+                  aria-label={d.name + " " + d.room + " 길찾기"}
+                  href={mapUrl(d.name + " " + d.room)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  길찾기
+                </a>
+              ) : (
+                <a
+                  className="answerMap"
+                  aria-label={d.name + " 대신 갈 곳"}
+                  href={pathFor(d.name) + "#result"}
+                >
+                  대신 갈 곳
+                </a>
+              )}
               <SourceLine name={d.name} slug={current.slug} week={d.week} />
             </div>
           ))}
@@ -284,7 +314,16 @@ export async function Destination({
     Date.parse(latest) - Date.parse(weeks.at(-4)!) === 21 * 86400000;
   return (
     <main>
-      <QuestionScene rows={rows} slug="attractions-families-ko" home />
+      <QuestionScene
+        rows={rows}
+        slug="attractions-families-ko"
+        home
+        fresh={
+          latest && consecutive && fresh.length
+            ? `${weekLabel(latest)} 새 추천 ${fresh.length}곳`
+            : ""
+        }
+      />
       <section className="wrap answerTotal">
         <p>
           AI가 추천한 나들이 장소 가운데 공중화장실 자료와 대조한{" "}
@@ -349,7 +388,7 @@ export async function Destination({
           </div>
         </section>
         {latest && consecutive && (
-          <section className="wrap fresh">
+          <section className="wrap fresh" id="fresh">
             <h2>
               <span className="weekLabel">{weekLabel(latest)}</span> AI가 새로
               추천한 곳 {fresh.length}곳

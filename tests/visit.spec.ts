@@ -302,3 +302,34 @@ test("휴대폰에서 빠르고 비스듬하게 밀어도 문이 열리고, 위�
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);
   await context.close();
 });
+
+test("받은 AI 답을 붙여 넣어 두드리고, 대답한 곳을 목록에서 담는다", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await page.getByRole("link", { name: "내가 받은 AI 답 두드리기" }).tap();
+  await page.locator('[data-ready="true"]').waitFor();
+  await page.evaluate(() =>
+    navigator.clipboard.writeText(
+      "아이와 가기 좋은 곳은 서울숲, 전주 한옥마을, 에버랜드예요.",
+    ),
+  );
+  await page.getByRole("button", { name: "복사한 답 붙여 넣기" }).tap();
+  await expect(page.locator(".answerDoor")).toHaveCount(2);
+  await expect(page.getByText("아직 확인하지 못한 곳 1곳")).toBeVisible();
+  await page.getByRole("button", { name: "똑똑 두드리기" }).tap();
+  await expect(page.locator(".answerStatus")).toContainText(
+    "2곳 중 1곳이 대답했어요",
+  );
+  await page.getByRole("button", { name: "서울숲 이번 주말에 담기" }).tap();
+  await expect(page.getByRole("button", { name: "이번 주말 1" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.locator(".weekendLinks a")).toHaveText("서울숲");
+  await page.getByText("두드리지 않고 39곳 기록 보기").tap();
+  await expect(page.locator(".answerRecord")).toHaveCount(39);
+  await expect(
+    page.locator(".answerRecord .answerMap", { hasText: "대신 갈 곳" }),
+  ).toHaveCount(16);
+});

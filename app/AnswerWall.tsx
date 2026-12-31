@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -10,23 +11,29 @@ import {
 import { labels, mapUrl, pathFor, type Kind } from "@/lib/core";
 import { KnockSound, playKnock } from "./KnockSound";
 import { SourceLine } from "./PlaceSource";
+import { Context } from "./Shell";
+import { Icon } from "./icons";
 import { usePhoneKnock } from "./usePhoneKnock";
 
-type Answer = {
+export type Answer = {
   name: string;
   region: string;
   week: string;
   room: string;
   date: string;
   kind: Kind;
+  slug?: string;
 };
 type Props = { doors: Answer[]; slug: string };
 const marks = { women: "여", none: "–", unknown: "?" };
 const firstPage = 5;
+// 이만큼까지는 문을 크게 세우고 장소 이름을 붙인다.
+const named = 12;
 const immediate = () =>
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 function Results({ doors, slug }: Props) {
+  const { list, save } = useContext(Context);
   const [region, setRegion] = useState("");
   const [expanded, setExpanded] = useState(false);
   const regions = [...new Set(doors.map((d) => d.region))].sort((a, b) =>
@@ -58,7 +65,8 @@ function Results({ doors, slug }: Props) {
       {doors.length > 0 && (
         <>
           <small>
-            행정안전부 등록 기록이에요. 장소를 누르면 전화번호가 나와요.
+            행정안전부 등록 기록이에요. 장소를 누르면 전화번호가 나와요. 담아
+            두면 주말 내내 첫 화면 맨 위에 서 있어요.
           </small>
           <ul className="answerList">
             {(expanded ? items : items.slice(0, firstPage)).map((d) => {
@@ -67,6 +75,7 @@ function Results({ doors, slug }: Props) {
               const target = normalize(d.room).includes(normalize(d.name))
                 ? d.room
                 : d.name + " " + d.room;
+              const saved = list.includes(d.name);
               return (
                 <li key={d.name}>
                   <a href={pathFor(d.name) + "#result"}>{d.name}</a>
@@ -83,7 +92,20 @@ function Results({ doors, slug }: Props) {
                   <small>
                     {d.region} · 기준일 <time dateTime={d.date}>{d.date}</time>
                   </small>
-                  <SourceLine name={d.name} slug={slug} week={d.week} />
+                  <button
+                    className="answerSave"
+                    aria-label={d.name + " 이번 주말에 담기"}
+                    aria-pressed={saved}
+                    onClick={() => save(d.name, d.kind)}
+                  >
+                    <Icon name={saved ? "check" : "bookmark"} size={18} />
+                    {saved ? "담음" : "담기"}
+                  </button>
+                  <SourceLine
+                    name={d.name}
+                    slug={d.slug ?? slug}
+                    week={d.week}
+                  />
                 </li>
               );
             })}
@@ -191,7 +213,7 @@ export function AnswerWall({
           {phase === "done" ? (
             <a
               className="answerKnock"
-              href={hasReply ? "#answered" : "#neighborhood"}
+              href={hasReply ? "#answered" : "/#neighborhood"}
             >
               {hasReply
                 ? `기록이 있는 ${answered.length}곳 보기`
@@ -208,7 +230,10 @@ export function AnswerWall({
             </button>
           )}
         </div>
-        <div className="answerGrid">
+        <div
+          className="answerGrid"
+          data-named={doors.length <= named || undefined}
+        >
           {doors.map((d, i) => {
             const position = i / Math.max(1, doors.length - 1);
             return (
@@ -249,6 +274,7 @@ export function AnswerWall({
                 <span aria-hidden="true">
                   {revealing && d.kind !== "men" ? marks[d.kind] : null}
                 </span>
+                {doors.length <= named && <b>{d.name}</b>}
               </a>
             );
           })}

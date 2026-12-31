@@ -5,6 +5,7 @@ import { origin } from "@/lib/server";
 export default function sitemap() {
   return [
     "/",
+    "/my",
     ...places.map((p) => pathFor(p.name)),
     ...regions.map(regionPath),
     ...towns.map((t) => townPath(t.name)),

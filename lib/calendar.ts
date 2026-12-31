@@ -43,10 +43,19 @@ export function outing(now: Date) {
   const label = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${d.getUTCDay() === 6 ? "토요일" : "일요일"} ${d.getUTCHours()}시`;
   return { start: new Date(+d - 9 * hour), label };
 }
+// 전날 저녁 8시. 이미 지났으면 알림을 넣지 않는다.
+export function reminder(now: Date) {
+  const d = korea(outing(now).start);
+  d.setUTCDate(d.getUTCDate() - 1);
+  d.setUTCHours(20, 0, 0, 0);
+  const at = new Date(+d - 9 * hour);
+  return at > now ? at : undefined;
+}
 const timestamp = (date: Date) =>
   date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-export function calendar(name: string, r: Room, now = new Date()) {
+export function calendar(name: string, r: Room, now = new Date(), url = "") {
   const { start } = outing(now);
+  const alarm = reminder(now);
   const date = timestamp(start).slice(0, 8);
   const info = [
     r.name,
@@ -67,7 +76,18 @@ export function calendar(name: string, r: Room, now = new Date()) {
     "DTEND:" + timestamp(new Date(+start + 2 * hour)),
     "SUMMARY:" + escape(name + " 나들이"),
     "LOCATION:" + escape(r.address),
-    "DESCRIPTION:" + escape(info.join("\n")),
+    "DESCRIPTION:" + escape([...info, url].filter(Boolean).join("\n")),
+    ...(url ? ["URL:" + url] : []),
+    ...(alarm
+      ? [
+          "BEGIN:VALARM",
+          "ACTION:DISPLAY",
+          "TRIGGER;VALUE=DATE-TIME:" + timestamp(alarm),
+          "DESCRIPTION:" +
+            escape("내일 " + name + " · 기저귀 교환대를 전화로 확인해 보세요"),
+          "END:VALARM",
+        ]
+      : []),
     "END:VEVENT",
     "END:VCALENDAR",
     "",
