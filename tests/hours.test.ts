@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hours, isOpen, koreaNow, weekendText, timeText } from "../lib/hours";
+import {
+  hours,
+  isOpen,
+  koreaNow,
+  readVisit,
+  visitHash,
+  visitText,
+  weekendText,
+  timeText,
+} from "../lib/hours";
 const sat = "2027-01-02",
   sun = "2027-01-03",
   mon = "2027-01-04";
@@ -38,6 +47,9 @@ test("두 칸의 개방 구분과 시각을 함께 읽는다", () => {
   assert.equal(read("09:00~18:00", sat, "불규칙"), null);
   assert.deepEqual(read("-", sat, "미개방"), []);
   assert.deepEqual(read("월~금 09시~18시", mon, "미개방"), [[540, 1080]]);
+  // 월요일에만 여는지 월요일에 쉬는지 가릴 수 없다.
+  for (const date of [sat, sun, mon])
+    assert.equal(read("09:00~22:00(월요일)", date, "미개방"), null);
 });
 test("요일별 개방, 정기 휴관과 주차, 공휴일 예외", () => {
   for (const d of [
@@ -115,10 +127,26 @@ test("달 범위와 자정 경계는 한국 날짜로 고른다", () => {
     minute: 5,
   });
 });
+test("고른 날짜와 시각을 주소로 넘기고 잘못된 값은 버린다", () => {
+  const at = { date: sat, minute: 1380 };
+  assert.equal(visitHash(at), "#result-2027-01-02-1380");
+  assert.deepEqual(readVisit(visitHash(at)), at);
+  assert.equal(visitText(at), "토요일 밤 11시");
+  for (const hash of [
+    "",
+    visitHash(),
+    "#result-2027-13-02-600",
+    "#result-2027-01-02-1440",
+  ])
+    assert.equal(readVisit(hash), undefined, hash);
+});
 test("주말 요약과 시각 읽기", () => {
   assert.equal(weekendText({ h: "상시" }, sat), "토·일 하루 종일");
-  assert.equal(weekendText({ d: "평일 09:00~18:00" }, sat), "토·일에는 닫아요");
-  assert.equal(weekendText({}, sat), "여는 시간 기록이 없어요");
+  assert.equal(
+    weekendText({ d: "평일 09:00~18:00" }, sat),
+    "토·일에 연다는 기록이 없어요",
+  );
+  assert.equal(weekendText({}, sat), "여는 시간을 알 수 없어요");
   assert.equal(weekendText({ d: "09~18" }, sat), "토·일 09:00~18:00");
   assert.deepEqual([600, 720, 850, 1080, 1260].map(timeText), [
     "오전 10시",

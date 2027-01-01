@@ -10,7 +10,7 @@ import { SourceLine } from "./PlaceSource";
 import { Context, TownPicker } from "./Shell";
 
 export type OwnDoor = Answer & { aliases: string[]; slug: string };
-function RecordDetail({ door }: { door: VisitRecord }) {
+function RecordDetail({ door, hash }: { door: VisitRecord; hash: string }) {
   const { name, kind, region, slug, date, week, room, several } = door;
   const { list, save } = useContext(Context);
   if (kind === "missing")
@@ -55,6 +55,11 @@ function RecordDetail({ door }: { door: VisitRecord }) {
           >
             길찾기
           </a>
+          {slug && door.state === "closed" && (
+            <a href={pathFor(name) + hash} aria-label={name + " 대신 갈 곳"}>
+              대신 갈 곳
+            </a>
+          )}
           {slug && (
             <button
               className="answerSave"
@@ -67,7 +72,7 @@ function RecordDetail({ door }: { door: VisitRecord }) {
           )}
         </div>
       )}
-      {kind !== "men" && !slug && region && (
+      {(kind !== "men" || door.state === "closed") && !slug && region && (
         <div className="ownLinks">
           <a href={townPath(region)}>{region} 문 두드리기</a>
         </div>
@@ -148,7 +153,7 @@ export function OwnAnswer({ doors }: { doors: OwnDoor[] }) {
         <AnswerWall
           doors={result}
           slug=""
-          ownRecords={(done, selected) => (
+          ownRecords={(done, selected, hash) => (
             <div className="answerResults">
               <h2 id="answered" tabIndex={-1}>
                 {done ? "장소별 결과" : "답에서 찾은 장소"} {result.length}곳
@@ -163,7 +168,7 @@ export function OwnAnswer({ doors }: { doors: OwnDoor[] }) {
                   >
                     <div className="ownName">
                       {door.slug ? (
-                        <a href={pathFor(door.name) + (done ? "#result" : "")}>
+                        <a href={pathFor(door.name) + (done ? hash : "")}>
                           {door.name}
                         </a>
                       ) : (
@@ -179,7 +184,7 @@ export function OwnAnswer({ doors }: { doors: OwnDoor[] }) {
                         빼기
                       </button>
                     </div>
-                    {done && <RecordDetail door={selected[i]} />}
+                    {done && <RecordDetail door={selected[i]} hash={hash} />}
                   </li>
                 ))}
               </ul>

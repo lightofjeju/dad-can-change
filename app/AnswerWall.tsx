@@ -21,6 +21,7 @@ export type Answer = Standing & { kind: Kind };
 type Props = {
   doors: ReturnType<typeof useVisitTime>["answered"];
   slug: string;
+  hash: string;
 };
 function Mark({ kind }: { kind: "closed" | "untimed" }) {
   return (
@@ -57,7 +58,7 @@ const marks = {
 const legend = {
   men: "열림",
   closed: "이 시각에 닫음",
-  untimed: "여는 시간 미기재",
+  untimed: "여는 시간 모름",
   women: "여자화장실에만 기록",
   none: "설치 기록 없음",
   unknown: "위치 미기재",
@@ -66,7 +67,7 @@ const legend = {
 export const doorLabels = {
   ...labels,
   closed: "남자화장실에 기록이 있지만 이 시각에는 닫아요",
-  untimed: "남자화장실에 기록이 있지만 여는 시간 기록이 없어요",
+  untimed: "남자화장실에 기록이 있지만 여는 시간을 알 수 없어요",
   missing: "공중화장실 자료에서 못 찾았어요",
 };
 const firstPage = 5;
@@ -75,7 +76,7 @@ const named = 12;
 const immediate = () =>
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-function Results({ doors, slug }: Props) {
+function Results({ doors, slug, hash }: Props) {
   const { list, save } = useContext(Context);
   const [region, setRegion] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -121,16 +122,26 @@ function Results({ doors, slug }: Props) {
               const saved = list.includes(d.name);
               return (
                 <li key={d.name}>
-                  <a href={pathFor(d.name) + "#result"}>{d.name}</a>
-                  <a
-                    className="answerMap"
-                    aria-label={target + " 길찾기"}
-                    href={mapUrl(target)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    길찾기
-                  </a>
+                  <a href={pathFor(d.name) + hash}>{d.name}</a>
+                  {d.state === "closed" ? (
+                    <a
+                      className="answerMap"
+                      aria-label={d.name + " 대신 갈 곳"}
+                      href={pathFor(d.name) + hash}
+                    >
+                      대신 갈 곳
+                    </a>
+                  ) : (
+                    <a
+                      className="answerMap"
+                      aria-label={target + " 길찾기"}
+                      href={mapUrl(target)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      길찾기
+                    </a>
+                  )}
                   <div>{d.room}</div>
                   <div className="answerHours">
                     {d.state === "closed" && "이 시각에 닫음 · "}
@@ -181,13 +192,18 @@ export function AnswerWall({
   doors: Standing[];
   slug: string;
   children?: ReactNode;
-  ownRecords?: (done: boolean, selected: VisitRecord[]) => ReactNode;
+  ownRecords?: (
+    done: boolean,
+    selected: VisitRecord[],
+    hash: string,
+  ) => ReactNode;
 }) {
   const [phase, setPhase] = useState<"ready" | "wave" | "opening" | "done">(
     "ready",
   );
   const button = useRef<HTMLButtonElement>(null);
-  const { states, selected, answered, sliding, control } = useVisitTime(doors);
+  const { states, selected, answered, sliding, hash, control } =
+    useVisitTime(doors);
   const { count, label } = control;
   const closed = states.filter((kind) => kind === "closed").length;
   const untimed = states.filter((kind) => kind === "untimed").length;
@@ -256,7 +272,7 @@ export function AnswerWall({
               : closed
                 ? `교환대 기록이 있는 ${answered.length}곳 중 ${closed}곳은 이때 닫아요.`
                 : "열린 곳은 남자화장실에 교환대 기록이 있어요."}
-            {untimed > 0 && ` ${untimed}곳은 여는 시간 기록이 없어요.`}
+            {untimed > 0 && ` ${untimed}곳은 여는 시간을 알 수 없어요.`}
             {missing > 0 &&
               ` ${missing}곳은 공중화장실 자료에서 못 찾았어요. 교환대가 있는지는 알 수 없어요.`}
           </>
@@ -315,7 +331,7 @@ export function AnswerWall({
                 href={
                   ownRecords && !d.slug
                     ? "#own-" + i
-                    : pathFor(d.name) + (revealing ? "#result" : "")
+                    : pathFor(d.name) + (revealing ? hash : "")
                 }
                 aria-label={
                   d.name +
@@ -382,11 +398,11 @@ export function AnswerWall({
             실제 설치 여부와 여는 시간은 등록 기록과 다를 수 있어요.
           </small>
           {hasRecords && !ownRecords && (
-            <Results doors={answered} slug={slug} />
+            <Results doors={answered} slug={slug} hash={hash} />
           )}
         </>
       )}
-      {ownRecords?.(phase === "done", selected)}
+      {ownRecords?.(phase === "done", selected, hash)}
     </div>
   );
 }

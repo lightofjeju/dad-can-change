@@ -8,7 +8,15 @@ import { PlaceSource, QuestionSource } from "./PlaceSource";
 import national from "../data/national.json";
 import { oldRecord, period } from "@/lib/measurement";
 import { calendar, outing, reminder } from "@/lib/calendar";
-import { weekendText, weekendClosed } from "@/lib/hours";
+import {
+  hours,
+  isOpen,
+  readVisit,
+  visitText,
+  weekendClosed,
+  weekendText,
+  type VisitAt,
+} from "@/lib/hours";
 import {
   labels,
   mapUrl,
@@ -78,11 +86,11 @@ function OpeningHours({ room }: { room: Room }) {
     !simple ||
     h === "미개방" ||
     h === "불규칙" ||
-    text === "여는 시간 기록이 없어요";
+    text === "여는 시간을 알 수 없어요";
   return (
     <>
       {weekendClosed(room) ? (
-        <strong>토·일에는 닫는다고 적혀 있어요</strong>
+        <strong>토·일에 연다는 기록이 없어요</strong>
       ) : (
         <small>{text}</small>
       )}
@@ -278,9 +286,24 @@ export function Visit({
   weeks?: number;
   children: ReactNode;
 }) {
-  const r = primary(p.rooms, p.name);
+  const [visit, setVisit] = useState<VisitAt>();
+  // 갈 시각을 골라 왔으면 그때 여는 화장실을 먼저 보여 준다.
+  const usual = primary(p.rooms, p.name);
+  const men = [usual, ...p.rooms.filter((o) => o.id !== usual.id)].filter(
+    (o) => o.kind === "men",
+  );
+  const openAt = (o: Room) =>
+    !!visit && isOpen(hours(o, visit.date), visit.minute);
+  const r =
+    (visit && (men.find(openAt) ?? men.find((o) => !hours(o, visit.date)))) ??
+    usual;
+  const closed =
+    !!visit && r.kind === "men" && !!hours(r, visit.date) && !openAt(r);
+  const away = r.kind !== "men" || closed;
+  const spare = !away ? [] : (visit ? other.filter(openAt) : other).slice(0, 3);
   const records = p.rooms.filter((o) => o.kind === "men" && o.id !== r.id);
-  const first = r.kind === "men" ? undefined : other[0];
+  const first = spare[0];
+  const heading = closed ? visitText(visit!) + "에는 닫아요" : labels[r.kind];
   const basis = (o: Room) =>
     [
       "같은 도로",
@@ -298,11 +321,20 @@ export function Visit({
     `${r.date.slice(0, 4)}년 기록 · 기준일 ${r.date} · ` +
     (queried ? "오늘 조회했어요." : `${national.received}에 받은 자료예요.`);
   useEffect(() => {
-    if (window.location.hash === "#result") {
+    const at = readVisit(window.location.hash);
+    setVisit(at);
+    if (at || window.location.hash === "#result") {
       rememberOpen(true);
       setOpen(true);
     }
   }, []);
+  useEffect(() => {
+    if (visit)
+      document.getElementById("result")?.scrollIntoView?.({
+        block: "start",
+        behavior: "instant",
+      });
+  }, [visit]);
   useEffect(() => {
     if (open && below)
       hero.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
@@ -333,6 +365,7 @@ export function Visit({
     const value = [
       p.name,
       labels[r.kind],
+      ...(closed ? [heading] : []),
       r.name,
       r.address,
       dateText,
@@ -472,13 +505,13 @@ export function Visit({
         </div>
       </section>
       <span className="srOnly" role="status" aria-live="polite">
-        {open ? p.name + ", " + labels[r.kind] : ""}
+        {open ? p.name + ", " + heading : ""}
       </span>
       <div id="result" className="wrap">
         {open && (
           <section className="result">
             <div className="resultLead">
-              <h2>{labels[r.kind]}</h2>
+              <h2>{heading}</h2>
               <h3 className="primaryName">{r.name}</h3>
               <OpeningHours room={r} />
               <small>
@@ -496,6 +529,7 @@ export function Visit({
                     대신 갈 곳 <span>· {basis(first)}</span>
                   </h3>
                   <strong>{first.name}</strong>
+                  {visit && <small>{visitText(visit)}에 여는 곳이에요.</small>}
                   <OpeningHours room={first} />
                   <small>
                     {first.date.slice(0, 4)}년 기록 · 기준일{" "}
@@ -514,10 +548,11 @@ export function Visit({
                 info={referral}
                 weeks={weeks ?? period(refs).weeks.length}
               />
-              {r.kind !== "men" && !first && (
+              {away && !first && (
                 <div className="noAlternative">
                   <small>
-                    이 지역에서 대신 갈 곳은 기록으로 확인하지 못했어요.
+                    이 지역에서 {visit && visitText(visit) + "에 여는 "}대신 갈
+                    곳은 기록으로 확인하지 못했어요.
                   </small>
                   <a className="next" href={mapUrl(p.region + " 유아휴게실")}>
                     유아휴게실 길찾기
@@ -531,7 +566,7 @@ export function Visit({
                   <Details room={first} summary />
                 </div>
               )}
-              {r.kind === "men" && originalActions}
+              {!away && originalActions}
             </div>
             <div
               className="recordBody"
@@ -539,12 +574,10 @@ export function Visit({
               aria-label={p.name + " 화장실 정보"}
             >
               <h3 className="recordHeading">
-                {r.kind === "men"
-                  ? "주소와 이용 정보"
-                  : "원래 장소 · " + p.name}
+                {!away ? "주소와 이용 정보" : "원래 장소 · " + p.name}
               </h3>
               <Details room={r} summary />
-              {r.kind !== "men" && (
+              {away && (
                 <div className="originalTools">
                   {first && <Directions room={r} place={p.name} />}
                   {originalActions}
@@ -583,15 +616,15 @@ export function Visit({
                 </p>
               )}
             </div>
-            {r.kind !== "men" && other.length > 1 && (
+            {spare.length > 1 && (
               <details className="span">
                 <summary>
-                  이 지역의 다른 남자화장실 {other.length - 1}곳
+                  이 지역의 다른 남자화장실 {spare.length - 1}곳
                 </summary>
                 <small>
                   교환대 기록이 있어요. 거리는 지도에서 확인해 주세요.
                 </small>
-                {other.slice(1).map((o) => (
+                {spare.slice(1).map((o) => (
                   <div className="alternative" key={o.id}>
                     <div>
                       <b>{basis(o)}</b>

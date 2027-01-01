@@ -10,10 +10,13 @@ import {
   evidence,
   nextPlace,
   alternatives,
+  lookup,
+  spares,
   references,
   saved,
 } from "../lib/catalog";
 import { classify } from "../lib/core";
+import { hours, isOpen } from "../lib/hours";
 import { Shell, TownPicker } from "../app/Shell";
 import { Hall, Memo, Proof } from "../app/Doors";
 import { Visit, Start, Details, ShareFact } from "../app/Visit";
@@ -51,7 +54,7 @@ test("상세 기록은 주말 휴관과 등록 원문을 함께 보여 준다", 
     d: "정시(09:00~18:00), 주말 및 공휴일 미개방",
   };
   const detail = renderToStaticMarkup(<Details room={room} />);
-  assert.match(detail, /토·일에는 닫는다고 적혀 있어요/);
+  assert.match(detail, /토·일에 연다는 기록이 없어요/);
   assert.ok(detail.includes("등록된 글: 정시 · " + room.d));
 });
 test.afterEach(() => {
@@ -83,7 +86,7 @@ function screen(name: string, queried = false) {
         referral={evidence(place, saved)}
         refs={references(place, saved)}
         next={"/p/" + nextPlace(place, saved)?.name}
-        other={alternatives(place).slice(0, 3)}
+        other={spares(alternatives(place))}
       >
         <p>자료</p>
       </Visit>
@@ -365,6 +368,46 @@ test("열어 둔 달력 단추도 토요일 마지막 시각에 일요일로 넘
   assert.ok(ui.getByRole("button", { name: "1월 2일 토요일 17시 달력" }));
   act(() => t.mock.timers.tick(1000));
   assert.ok(ui.getByRole("button", { name: "1월 3일 일요일 10시 달력" }));
+});
+test("밤에 닫는 곳을 누르면 그때 여는 남자화장실을 대신 보여 준다", () => {
+  const name = places.find((p) => {
+    const men = p.rooms.filter((r) => r.kind === "men");
+    const list = alternatives(p);
+    return (
+      men.length &&
+      men.every((r) => hours(r, "2027-01-02")?.at(-1)?.[1] === 1080) &&
+      !isOpen(hours(list[0], "2027-01-02"), 1380) &&
+      list.some((r) => isOpen(hours(r, "2027-01-02"), 1380))
+    );
+  })!.name;
+  const path = "/p/" + encodeURIComponent(name);
+  w.history.replaceState(null, "", path + "#result-2027-01-02-1380");
+  let ui = screen(name);
+  let result = ui.container.querySelector("#result")!;
+  assert.equal(
+    result.querySelector("h2")!.textContent,
+    "토요일 밤 11시에는 닫아요",
+  );
+  const nearest = result.querySelector(".nearest")!;
+  assert.match(nearest.textContent!, /토요일 밤 11시에 여는 곳이에요/);
+  const room = alternatives(lookup.get(name)!).find((r) =>
+    isOpen(hours(r, "2027-01-02"), 1380),
+  )!;
+  assert.equal(nearest.querySelector("strong")!.textContent, room.name);
+  assert.match(
+    result.querySelector(".tools .actions a")!.getAttribute("aria-label")!,
+    /^대신 갈 곳/,
+  );
+  cleanup();
+  w.history.replaceState(null, "", path + "#result-2027-01-02-600");
+  ui = screen(name);
+  result = ui.container.querySelector("#result")!;
+  assert.equal(
+    result.querySelector("h2")!.textContent,
+    "남자화장실에 기록이 있어요",
+  );
+  assert.equal(result.querySelector(".nearest"), null);
+  w.history.replaceState(null, "", "/");
 });
 test("주말 바로가기는 문을 열고 길찾기와 전화 다음에 추천 근거를 둔다", (t) => {
   t.mock.timers.enable({

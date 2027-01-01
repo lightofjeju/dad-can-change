@@ -75,7 +75,7 @@ test("질문에 나온 장소마다 문 하나가 있고 대답하기 전에는 
     open.map((a) => a.getAttribute("href")),
     doors
       .filter((d) => d.kind === "men")
-      .map((d) => pathFor(d.name) + "#result"),
+      .map((d) => pathFor(d.name) + "#result-2027-01-02-600"),
   );
   assert.ok(ui.getByText("남자화장실에 기록이 있는 23곳"));
   assert.equal(
@@ -318,6 +318,23 @@ for (const [now, expected] of [
     assert.ok(ui.getByRole("status").textContent.startsWith(expected));
   });
 
+test("일요일에 고르는 토요일은 어제가 아니라 다음 토요일이에요", (t) => {
+  t.mock.timers.enable({
+    apis: ["Date", "setTimeout"],
+    now: Date.parse("2027-02-28T13:00:00+09:00"),
+  });
+  Object.assign(w, { matchMedia: () => ({ matches: true }) });
+  const ui = render(<AnswerWall doors={doors} slug={slug} />);
+  const href = () =>
+    ui.container.querySelector(".answerDoor")!.getAttribute("href")!;
+  fireEvent.click(ui.getByText("똑똑 두드리기"));
+  assert.ok(href().endsWith("#result-2027-02-28-780"));
+  fireEvent.click(ui.getByText("토요일"));
+  assert.ok(href().endsWith("#result-2027-03-06-600"));
+  fireEvent.click(ui.getByText("일요일"));
+  assert.ok(href().endsWith("#result-2027-02-28-600"));
+});
+
 test("기록별로 닫음과 시간 미상을 가르고, 열린 화장실로 목록과 길찾기를 바꿔요", (t) => {
   t.mock.timers.enable({
     apis: ["Date"],
@@ -345,7 +362,7 @@ test("기록별로 닫음과 시간 미상을 가르고, 열린 화장실로 목
   fireEvent.click(ui.getByText("똑똑 두드리기"));
   assert.match(
     status.textContent,
-    /3곳 중 2곳이 대답해요.*1곳은 여는 시간 기록이 없어요/,
+    /3곳 중 2곳이 대답해요.*1곳은 여는 시간을 알 수 없어요/,
   );
   fireEvent.change(slider, { target: { value: "1260" } });
   assert.match(

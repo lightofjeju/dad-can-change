@@ -9,9 +9,11 @@ import {
   priority,
   room,
   summarize,
+  type Room,
 } from "../lib/core";
 import {
   alternatives,
+  spares,
   lookup,
   places,
   references,
@@ -20,7 +22,7 @@ import {
 } from "../lib/catalog";
 import map from "../data/place-map.json";
 import areas from "../data/areas.json";
-import { weekendClosed } from "../lib/hours";
+import { hours, isOpen, weekendClosed } from "../lib/hours";
 
 test("네 주 원문과 관리번호 대조", () => {
   const stats = aggregate(saved);
@@ -114,6 +116,19 @@ test("대신 갈 곳은 주말에 모두 닫는 곳을 마지막에 두고 각 �
     ranks,
     [...ranks].sort((a, b) => a - b),
   );
+});
+test("대신 갈 곳 후보에는 어느 시각에 가도 그때 여는 가장 앞선 곳이 있다", () => {
+  const dates = ["2027-01-02", "2027-01-03"];
+  for (const p of places) {
+    const list = alternatives(p, dates[0]);
+    const pool = spares(list, dates[0]);
+    assert.deepEqual(pool.slice(0, 3), list.slice(0, 3));
+    for (const date of dates)
+      for (const minute of [420, 600, 1080, 1260, 1380]) {
+        const open = (r: Room) => isOpen(hours(r, date), minute);
+        assert.equal(pool.find(open), list.find(open), p.name);
+      }
+  }
 });
 test("휴대전화, 누락, 모순된 기록", () => {
   for (const n of [

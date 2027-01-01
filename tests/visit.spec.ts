@@ -341,3 +341,21 @@ test("받은 AI 답을 붙여 넣어 두드리고, 대답한 곳을 목록에서
     page.locator(".answerRecord .answerMap", { hasText: "대신 갈 곳" }),
   ).toHaveCount(16);
 });
+
+test("밤에 닫는 문을 누르면 그때 여는 남자화장실로 이어진다", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2027-01-01T09:00:00+09:00"));
+  await page.goto("/");
+  await page.getByRole("button", { name: "똑똑 두드리기" }).click();
+  await page.getByRole("slider", { name: "갈 시각" }).fill("1380");
+  const shut = page.locator('.answerDoor[data-kind="closed"]');
+  await expect(shut).toHaveCount(8);
+  await shut.first().click();
+  const result = page.locator("#result");
+  await expect(result.locator("h2")).toHaveText("토요일 밤 11시에는 닫아요");
+  await expect(result.locator("h2")).toBeInViewport();
+  await expect(
+    result.getByText("토요일 밤 11시에 여는 곳이에요."),
+  ).toBeVisible();
+});

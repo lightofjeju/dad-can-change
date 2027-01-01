@@ -4,6 +4,7 @@ import { TownPage } from "./Town";
 import { Ask } from "./Ask";
 import {
   alternatives,
+  spares,
   wallRecord,
   evidence,
   newcomers,
@@ -256,9 +257,11 @@ export async function Destination({
       place: { ...p, rooms: current },
       referral,
       other:
-        classify(current) === "men"
+        home && classify(current) === "men"
           ? []
-          : alternatives({ ...p, rooms: current }).slice(0, 3),
+          : home
+            ? alternatives({ ...p, rooms: current }).slice(0, 3)
+            : spares(alternatives({ ...p, rooms: current })),
       next: next
         ? pathFor(next.name)
         : referral.slug

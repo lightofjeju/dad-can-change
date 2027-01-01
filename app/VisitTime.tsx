@@ -8,6 +8,8 @@ import {
   koreaNow,
   timeText,
   nextSaturday,
+  shift,
+  visitHash,
   intervalText,
   weekendText,
 } from "@/lib/hours";
@@ -49,10 +51,12 @@ export function useVisitTime(doors: Standing[]) {
   }, []);
   const clock = now ?? new Date(national.received);
   const { day, date, minute } = koreaNow(clock);
-  const saturday = nextSaturday(clock);
-  const sunday = new Date(Date.parse(saturday) + 86400000)
-    .toISOString()
-    .slice(0, 10);
+  // 일요일에 고르는 토요일은 어제가 아니라 다음 토요일이다.
+  const saturday = shift(
+    nextSaturday(clock),
+    day === 0 && mode === "토요일" ? 7 : 0,
+  );
+  const sunday = shift(saturday, 1);
   const live = mode === "지금";
   const when = live ? date : mode === "토요일" ? saturday : sunday;
   const value = live ? minute : picked;
@@ -125,6 +129,7 @@ export function useVisitTime(doors: Standing[]) {
     selected,
     sliding,
     answered,
+    hash: visitHash({ date: when, minute: value }),
     control: { mode, label, value, count, counts, select, slide, setSliding },
   };
 }

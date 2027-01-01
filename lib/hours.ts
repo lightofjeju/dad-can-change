@@ -12,7 +12,7 @@ export function koreaNow(now: Date) {
     minute: local.getUTCHours() * 60 + local.getUTCMinutes(),
   };
 }
-function shift(date: string, days: number) {
+export function shift(date: string, days: number) {
   return new Date(Date.parse(date) + days * 86400000)
     .toISOString()
     .slice(0, 10);
@@ -133,6 +133,8 @@ function starting({ h = "", d = "" }: Opening, date: string): Hours {
     /^\(?(?:평일|주말|[월화수목금토일](?:요일)?)\)?$/.test(suffix) ||
     text.includes(":평일") ||
     /^\(주말,매주/.test(suffix);
+  // 미개방이라면서 요일 하나만 덧붙이면 여는 날인지 쉬는 날인지 알 수 없다.
+  if (h === "미개방" && /^\([월화수목금토일]요일\)$/.test(suffix)) return null;
   const result: Interval[] = [];
   let cursor = 0;
   let seasonFound = false;
@@ -198,7 +200,7 @@ export function weekendClosed(record: Opening, saturday = nextSaturday()) {
 const pad = (n: number) => String(n).padStart(2, "0");
 const clock = (n: number) => pad(Math.floor(n / 60)) + ":" + pad(n % 60);
 export function intervalText(spans: Hours) {
-  if (!spans) return "시간 미기재";
+  if (!spans) return "시간 모름";
   if (!spans.length) return "닫음";
   if (spans.length === 1 && spans[0][0] === 0 && spans[0][1] === 1440)
     return "하루 종일";
@@ -208,10 +210,21 @@ export function weekendText(record: Opening, saturday = nextSaturday()) {
   const sat = intervalText(hours(record, saturday)),
     sun = intervalText(hours(record, shift(saturday, 1)));
   if (sat !== sun) return "토 " + sat + " · 일 " + sun;
-  if (sat === "닫음") return "토·일에는 닫아요";
-  if (sat === "시간 미기재") return "여는 시간 기록이 없어요";
+  if (sat === "닫음") return "토·일에 연다는 기록이 없어요";
+  if (sat === "시간 모름") return "여는 시간을 알 수 없어요";
   return "토·일 " + sat;
 }
+// 첫 화면에서 고른 날짜와 시각을 장소 화면 주소 끝(#result-날짜-분)으로 넘긴다.
+export type VisitAt = { date: string; minute: number };
+export const visitHash = (at?: VisitAt) =>
+  "#result" + (at ? `-${at.date}-${at.minute}` : "");
+export function readVisit(hash: string): VisitAt | undefined {
+  const m = hash.match(/^#result-(\d{4}-\d{2}-\d{2})-(\d{1,4})$/);
+  if (!m || Number.isNaN(Date.parse(m[1])) || +m[2] >= 1440) return;
+  return { date: m[1], minute: +m[2] };
+}
+export const visitText = ({ date, minute }: VisitAt) =>
+  weekdays[new Date(date).getUTCDay()] + "요일 " + timeText(minute);
 export function timeText(minute: number) {
   const h = Math.floor(minute / 60),
     m = minute % 60;

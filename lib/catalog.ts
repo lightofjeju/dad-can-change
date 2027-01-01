@@ -2,7 +2,7 @@ import data from "../data/places.json";
 import questions from "../data/questions.json";
 import areas from "../data/areas.json";
 import totals from "../data/national.json";
-import { weekendClosed } from "./hours";
+import { hours, isOpen, nextSaturday, shift, weekendClosed } from "./hours";
 import {
   classify,
   primary,
@@ -63,6 +63,18 @@ export function alternatives(p: Place, saturday?: string) {
     }))
     .sort((a, b) => a.closed - b.closed || a.rank - b.rank)
     .map(({ room }) => room);
+}
+// 몇 시에 가든 그때 여는 곳이 들어 있도록, 앞의 세 곳에 시각마다 가장 앞선 곳을 더한다.
+export function spares(list: Room[], saturday = nextSaturday()) {
+  const keep = new Set(list.slice(0, 3));
+  for (const date of [saturday, shift(saturday, 1)]) {
+    const spans = list.map((room) => hours(room, date));
+    for (let minute = 0; minute < 1440; minute += 30) {
+      const i = spans.findIndex((s) => isOpen(s, minute));
+      if (i >= 0) keep.add(list[i]);
+    }
+  }
+  return list.filter((room) => keep.has(room));
 }
 export function evidence(p: Place, rows: Question[]): Referral {
   const refs = references(p, rows);
