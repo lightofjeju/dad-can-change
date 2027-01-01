@@ -120,6 +120,32 @@ test("같은 시군구 안에서만 우선순위와 기준일로 대표 기록�
   assert.deepEqual(locals.샘물, [0, 1]);
 });
 
+test("시설 색인은 토·일에 가장 오래 여는 남자화장실의 원문, 이름, 기준일을 함께 전달한다", () => {
+  const record = {
+    OPN_ATMY_GRP_CD: "1",
+    LCTN_LOTNO_ADDR: "경기도 성남시",
+    DIAP_EXCHCON_EN: "Y",
+    DIAP_EXCHCON_PLC: "남자화장실",
+    DAT_CRTR_YMD: "2026-11-01",
+    OPN_HR: "정시",
+  };
+  const index = buildFacilities([
+    { ...record, RSTRM_NM: "산책공원(정문)", OPN_HR_DTL: "09:00~18:00" },
+    { ...record, RSTRM_NM: "산책공원(후문)", OPN_HR_DTL: "평일 09:00~18:00" },
+    {
+      ...record,
+      RSTRM_NM: "산책공원(놀이터)",
+      OPN_HR_DTL: "09:00~21:00",
+      DAT_CRTR_YMD: "2026-08-01",
+    },
+  ]);
+  const [found] = readAnswer("- 산책공원", [], index);
+  assert.deepEqual(
+    [found.room, found.date, found.h, found.d],
+    ["산책공원(놀이터)", "2026-08-01", "정시", "09:00~21:00"],
+  );
+});
+
 test("전국 시군구를 담은 색인이 gzip 300KB 안에 들어간다", () => {
   const file = readFileSync("data/facilities.json");
   assert.ok(gzipSync(file).length < 300000);

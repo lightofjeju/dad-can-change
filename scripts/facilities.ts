@@ -1,7 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { primary, room, type Kind, type Raw, type Room } from "../lib/core";
-import { buildTowns } from "./towns";
+import { primary, room, type Raw, type Room } from "../lib/core";
+import { hours } from "../lib/hours";
+import type { Facility } from "../lib/own";
+import { buildTowns, weekend } from "./towns";
 
 // 나들이 시설과 혼동하기 쉬운 주변 업소·관공서 등은 색인에서 뺀다.
 const unrelated =
@@ -61,18 +63,29 @@ export function facilityName(raw: string) {
   return name;
 }
 
-type Facility = [
-  name: string,
-  town: number,
-  date: number,
-  kind: Kind,
-  room?: string,
-];
+// 시설당 한 건만 담으므로 자료를 받은 달에 토·일 합계가 가장 긴 남자화장실을 쓴다.
+function representative(rooms: Room[]) {
+  const men = rooms.filter((r) => r.kind === "men");
+  if (men.length < 2) return men[0] ?? primary(rooms);
+  const durations = men.map((r) => {
+    const spans = weekend.flatMap((date) => hours(r, date) ?? []);
+    return spans.reduce((total, [start, end]) => total + end - start, 0);
+  });
+  const longest = Math.max(...durations);
+  return primary(
+    men.filter((_, i) => durations[i] === longest),
+    "",
+    weekend[0],
+  );
+}
 export function buildFacilities(raw: Raw[]) {
   const towns: string[] = [],
     dates: string[] = [],
     rows: Facility[] = [];
   const locals: Record<string, number[]> = {};
+  const times: string[][] = [];
+  const byTime = new Map<string, number>();
+  const changed: { row: Facility; date: string }[] = [];
   const grouped = Map.groupBy(raw, (t) => t.OPN_ATMY_GRP_CD);
   for (const { name, code } of buildTowns(raw)) {
     const town = towns.push(name) - 1;
@@ -97,14 +110,35 @@ export function buildFacilities(raw: Raw[]) {
       matches.set(key, group);
     }
     for (const key of [...matches.keys()].sort()) {
-      const { date, kind, name: source } = primary(matches.get(key)!);
-      if (!dates.includes(date)) dates.push(date);
-      const row: Facility = [key, town, dates.indexOf(date), kind];
-      if (kind === "men" && source !== key) row.push(source);
+      const group = matches.get(key)!;
+      const {
+        date,
+        kind,
+        name: source,
+        h = "",
+        d = "",
+      } = representative(group);
+      // 기존 기준일 번호가 밀리지 않도록 새 대표의 날짜는 끝에 추가한다.
+      const latest = group.reduce(
+        (last, r) => (r.kind === kind && r.date > last ? r.date : last),
+        date,
+      );
+      if (!dates.includes(latest)) dates.push(latest);
+      const row: Facility = [key, town, dates.indexOf(latest), kind];
+      if (latest !== date) changed.push({ row, date });
+      if (kind === "men") {
+        const pair = JSON.stringify([h, d]);
+        if (!byTime.has(pair)) byTime.set(pair, times.push([h, d]) - 1);
+        row.push(source === key ? "" : source, byTime.get(pair)!);
+      }
       rows.push(row);
     }
   }
-  return { towns, dates, rows, locals };
+  for (const { row, date } of changed) {
+    if (!dates.includes(date)) dates.push(date);
+    row[2] = dates.indexOf(date);
+  }
+  return { towns, dates, rows, locals, hours: times };
 }
 
 if (import.meta.main) {

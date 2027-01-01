@@ -1,5 +1,6 @@
 import { aliases } from "../lib/names";
-import { buildTowns } from "./towns";
+import { buildTowns, weekend } from "./towns";
+import { hours, isOpen } from "../lib/hours";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -93,6 +94,9 @@ for (const r of all.values()) {
 }
 for (const area of districts) areas[area] = mergeRooms(areas[area]);
 const installed = raw.filter((t) => t.DIAP_EXCHCON_EN === "Y");
+const saturday = towns.flatMap((town) =>
+  town.rooms.map((r) => hours(r, weekend[0])),
+);
 save("towns", towns);
 save("places", places);
 save("questions", saved);
@@ -102,6 +106,16 @@ save("national", {
   total: raw.length,
   yes: installed.length,
   women: installed.filter((t) => t.DIAP_EXCHCON_PLC === "여자화장실").length,
+  saturday: {
+    total: saturday.length,
+    closed: saturday.filter((intervals) => intervals?.length === 0).length,
+    unknown: saturday.filter((intervals) => intervals === null).length,
+    open: Array.from(
+      { length: 48 },
+      (_, i) =>
+        saturday.filter((intervals) => isOpen(intervals, i * 30)).length,
+    ),
+  },
 });
 const quotes = map.places.flatMap(({ name, aliases }) => {
   const lines = saved.flatMap((q) =>

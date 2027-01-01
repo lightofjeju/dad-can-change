@@ -10,6 +10,12 @@ test("한국 시간 토요일 자정에 받으면 당일 오전 10시, 줄 접�
   assert.ok(file.split("\r\n").every((l) => Buffer.byteLength(l) <= 75));
   assert.ok(file.replace(/\r\n /g, "").includes(r.name));
   assert.ok(file.includes(r.date));
+  const timed = calendar(
+    p.name,
+    { ...r, h: "정시", d: "09:00~17:00" },
+    new Date("2027-01-01T15:00:00Z"),
+  );
+  assert.match(timed.replace(/\r\n /g, ""), /토·일 09:00~17:00/);
 });
 test("목록은 월요일에 바뀌고 일정은 한국 시간으로 남은 주말에 잡힌다", () => {
   const p = places[0];

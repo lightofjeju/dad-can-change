@@ -1,12 +1,13 @@
-import { forms, type Kind } from "./core";
+import { forms, type Kind, type Room } from "./core";
 import { regions } from "./answer-regions";
 import { recommendations } from "./recommendations";
 
-export type Standing = {
+export type Standing = Pick<Room, "h" | "d"> & {
   name: string;
   region: string;
   week: string;
   room: string;
+  rooms?: Pick<Room, "name" | "date" | "h" | "d">[];
   date: string;
   kind: Kind | "missing";
   slug?: string;
@@ -14,11 +15,20 @@ export type Standing = {
   several?: boolean;
 };
 type Door = Standing & { aliases: string[]; slug: string };
+export type Facility = [
+  name: string,
+  town: number,
+  date: number,
+  kind: Kind,
+  room?: string,
+  hours?: number,
+];
 export type FacilityIndex = {
   towns: string[];
   dates: string[];
   locals: Record<string, number[]>;
-  rows: (string | number)[][];
+  hours?: string[][];
+  rows: (string | number | undefined)[][];
 };
 const key = (s: string) => s.replace(/\s/g, "").toLowerCase();
 
@@ -31,7 +41,7 @@ export function readAnswer(
   const { towns, dates, locals } = index;
   const { resolve, isArea } = regions(towns, locals, text);
   // 3만여 건 전체를 화면용 객체로 펼치지 않고 실제로 읽은 이름만 대조한다.
-  const rows = index.rows as [string, number, number, Kind, string?][];
+  const rows = index.rows as Facility[];
   const labels = new Set(rows.map((r) => r[0]));
   const known = new Map<string, Door[]>();
   for (const door of doors) {
@@ -82,12 +92,15 @@ export function readAnswer(
   });
   const wanted = new Set(requested.map((r) => r.label));
   const facilities = new Map<string, Map<string, Standing>>();
-  for (const [n, i, j, kind, source] of rows) {
+  for (const [n, i, j, kind, source, slot] of rows) {
     if (!wanted.has(n)) continue;
     if (!facilities.has(n)) facilities.set(n, new Map());
+    const [h, d] = (slot === undefined ? undefined : index.hours?.[slot]) ?? [];
     facilities.get(n)!.set(towns[i], {
       name: n,
-      room: source ?? n,
+      room: source || n,
+      ...(h && { h }),
+      ...(d && { d }),
       week: "",
       date: dates[j],
       kind,
@@ -110,6 +123,9 @@ export function readAnswer(
               kind: facility.kind,
               room: facility.room,
               date: facility.date,
+              h: facility.h,
+              d: facility.d,
+              rooms: undefined,
             }
           : d,
       );

@@ -4,15 +4,8 @@ import { JSDOM } from "jsdom";
 import { AnswerWall as Wall } from "../app/AnswerWall";
 import { Context } from "../app/Shell";
 import type { ComponentProps } from "react";
-import { places, references, saved } from "../lib/catalog";
-import {
-  mapUrl,
-  pathFor,
-  primary,
-  source,
-  townPath,
-  type Kind,
-} from "../lib/core";
+import { places, references, saved, wallRecord } from "../lib/catalog";
+import { mapUrl, pathFor, source, townPath, type Kind } from "../lib/core";
 
 const { window: w } = new JSDOM("<body></body>", { url: "https://localhost/" });
 Object.assign(globalThis, {
@@ -48,19 +41,12 @@ const slug = "attractions-families-ko";
 const rows = saved.filter((q) => q.slug === slug);
 const doors = places
   .filter((p) => references(p, rows).length)
-  .map((p) => {
-    const r = primary(p.rooms, p.name);
-    return {
-      name: p.name,
-      region: p.region,
-      room: r.name,
-      date: r.date,
-      kind: r.kind,
-      week: references(p, rows)[0].week,
-    };
-  });
+  .map((p) => ({ ...wallRecord(p), week: references(p, rows)[0].week }));
 test("질문에 나온 장소마다 문 하나가 있고 대답하기 전에는 결과를 숨겨요", (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.timers.enable({
+    apis: ["setTimeout", "Date"],
+    now: Date.parse("2027-01-01T10:00:00+09:00"),
+  });
   const ui = render(<AnswerWall doors={doors} slug={slug} />);
   assert.equal(
     ui.container.querySelector(".answerStage button.answerKnock, .answerDoor"),
@@ -76,7 +62,7 @@ test("질문에 나온 장소마다 문 하나가 있고 대답하기 전에는 
   fireEvent.click(ui.getByText("똑똑 두드리기"));
   act(() => t.mock.timers.tick(600));
   assert.equal(ui.container.querySelectorAll("[data-kind]").length, 0);
-  assert.doesNotMatch(ui.container.textContent, /23곳/);
+  assert.doesNotMatch(ui.getByRole("status").textContent, /23곳/);
   fireEvent.click(ui.getByText("똑똑 두드리기"));
   act(() => t.mock.timers.tick(220));
   assert.deepEqual(vibrations, [[40, 90, 40]]);
@@ -145,7 +131,9 @@ test("움직임을 줄이면 즉시 열리고 닫힌 문 세 종류를 구별해
     />,
   );
   fireEvent.click(ui.getByText("똑똑 두드리기"));
-  assert.ok(ui.getByRole("status").textContent.includes("모두 대답이 없어요"));
+  assert.ok(
+    ui.getByRole("status").textContent.includes("3곳 중 0곳이 대답해요"),
+  );
   assert.equal(ui.container.querySelector("#answered"), null);
   assert.equal(ui.queryByText("다시"), null);
   assert.equal(
@@ -188,7 +176,11 @@ test("대조한 곳이 없으면 이름 목록으로 이어지고 소리 단추 
   );
 });
 
-test("받은 답을 붙여 넣으면 그 답의 장소만 문으로 서고 못 찾으면 동네로 잇는다", async () => {
+test("받은 답을 붙여 넣으면 그 답의 장소만 문으로 서고 못 찾으면 동네로 잇는다", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2027-01-02T10:00:00+09:00"),
+  });
   Object.assign(w, { matchMedia: () => ({ matches: true }) });
   const { OwnAnswer } = await import("../app/OwnAnswer");
   const own = doors.map((d) => ({ ...d, aliases: [], slug }));
@@ -223,7 +215,7 @@ test("받은 답을 붙여 넣으면 그 답의 장소만 문으로 서고 못 �
   fireEvent.click(ui.getByText("똑똑 두드리기"));
   assert.match(
     ui.getByRole("status").textContent,
-    /4곳 중 1곳이 대답했어요.*1곳은 공중화장실 자료에서 못 찾았어요/,
+    /4곳 중 1곳이 대답해요.*1곳은 공중화장실 자료에서 못 찾았어요/,
   );
   const missing = ui.container.querySelector(
     '.answerDoor[data-kind="missing"]',
@@ -251,7 +243,7 @@ test("받은 답을 붙여 넣으면 그 답의 장소만 문으로 서고 못 �
   assert.doesNotMatch(records[3].textContent, /측정 주|GenRank/);
   fireEvent.click(ui.getByLabelText("수원 별빛상상놀이터 문 빼기"));
   assert.equal(ui.container.querySelectorAll(".answerDoor").length, 3);
-  assert.match(ui.getByRole("status").textContent, /3곳 중 1곳이 대답했어요/);
+  assert.match(ui.getByRole("status").textContent, /3곳 중 1곳이 대답해요/);
   fireEvent.click(ui.getByText("다른 답 붙여 넣기"));
   stand("집에서 쉬세요.");
   await ui.findByText("답에서 장소 이름을 찾지 못했어요");
@@ -259,7 +251,11 @@ test("받은 답을 붙여 넣으면 그 답의 장소만 문으로 서고 못 �
   assert.ok(ui.getByText("우리 동네 두드려 보기"));
 });
 
-test("새 장소는 등록 자료만 표시하고, 자료에 없는 문만 남아도 설치 여부를 단정하지 않아요", async () => {
+test("새 장소는 등록 자료만 표시하고, 자료에 없는 문만 남아도 설치 여부를 단정하지 않아요", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2027-01-02T10:00:00+09:00"),
+  });
   Object.assign(w, { matchMedia: () => ({ matches: true }) });
   const { OwnAnswer } = await import("../app/OwnAnswer");
   const ui = render(
@@ -274,7 +270,7 @@ test("새 장소는 등록 자료만 표시하고, 자료에 없는 문만 남�
   await ui.findByText("똑똑 두드리기", {}, { timeout: 5000 });
   fireEvent.click(ui.getByLabelText("새싹놀이터박물관 문 빼기"));
   fireEvent.click(ui.getByText("똑똑 두드리기"));
-  assert.match(ui.getByRole("status").textContent, /2곳 중 1곳이 대답했어요/);
+  assert.match(ui.getByRole("status").textContent, /2곳 중 1곳이 대답해요/);
   assert.ok(ui.getByText("영랑호 범바위"));
   assert.equal(ui.container.querySelectorAll(".answerDoor svg").length, 1);
   assert.equal(ui.container.querySelector(".sourceLine, .answerSave"), null);
@@ -290,4 +286,122 @@ test("새 장소는 등록 자료만 표시하고, 자료에 없는 문만 남�
   );
   fireEvent.click(ui.getByLabelText("별빛상상놀이터 문 빼기"));
   assert.ok(ui.getByText("문을 모두 뺐어요"));
+});
+
+test("한국 주말 낮에는 지금을 따라가고, 막대를 옮기면 그 요일에 머물러요", (t) => {
+  t.mock.timers.enable({
+    apis: ["Date", "setTimeout"],
+    now: Date.parse("2027-01-03T13:09:59+09:00"),
+  });
+  const ui = render(<AnswerWall doors={doors} slug={slug} />);
+  const status = ui.getByRole("status");
+  assert.match(status.textContent, /지금\(일요일 오후 1시 9분\)/);
+  act(() => t.mock.timers.tick(1000));
+  assert.match(status.textContent, /일요일 오후 1시 10분/);
+  fireEvent.change(ui.getByRole("slider"), { target: { value: "1080" } });
+  assert.match(status.textContent, /일요일 저녁 6시에 두드려 보세요/);
+  assert.equal(ui.getByText("지금").getAttribute("aria-pressed"), "false");
+});
+
+for (const [now, expected] of [
+  ["2027-01-02T05:00:00+09:00", "토요일 오전 10시"],
+  ["2027-01-02T22:00:00+09:00", "일요일 오전 10시"],
+  ["2027-01-03T05:00:00+09:00", "일요일 오전 10시"],
+  ["2027-01-03T22:00:00+09:00", "토요일 오전 10시"],
+])
+  test(`주말 밤과 새벽에는 다음 나들이 시각으로 시작해요 ${now}`, (t) => {
+    t.mock.timers.enable({
+      apis: ["Date", "setTimeout"],
+      now: Date.parse(now),
+    });
+    const ui = render(<AnswerWall doors={doors} slug={slug} />);
+    assert.ok(ui.getByRole("status").textContent.startsWith(expected));
+  });
+
+test("기록별로 닫음과 시간 미상을 가르고, 열린 화장실로 목록과 길찾기를 바꿔요", (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2027-01-01T07:12:00+09:00"),
+  });
+  Object.assign(w, { matchMedia: () => ({ matches: true }) });
+  const day = { name: "본관", date: "2026-10-01", h: "정시", d: "09:00~18:00" };
+  const night = {
+    name: "별관",
+    date: "2026-10-02",
+    h: "정시",
+    d: "18:00~22:00",
+  };
+  const samples = [[day], [day, night], [{ ...day, d: "-" }]].map(
+    (rooms, i) => ({ ...doors[i], kind: "men" as const, rooms }),
+  );
+  const ui = render(<AnswerWall doors={samples} slug={slug} />);
+  const status = ui.getByRole("status");
+  assert.match(status.textContent, /토요일 오전 10시에 두드려 보세요/);
+  fireEvent.click(ui.getByText("지금"));
+  assert.match(status.textContent, /금요일 오전 7시 12분/);
+  const slider = ui.getByRole("slider", { name: "갈 시각" });
+  fireEvent.change(slider, { target: { value: "900" } });
+  assert.match(status.textContent, /토요일 오후 3시/);
+  fireEvent.click(ui.getByText("똑똑 두드리기"));
+  assert.match(
+    status.textContent,
+    /3곳 중 2곳이 대답해요.*1곳은 여는 시간 기록이 없어요/,
+  );
+  fireEvent.change(slider, { target: { value: "1260" } });
+  assert.match(
+    status.textContent,
+    /토요일 밤 9시, 3곳 중 1곳이 대답해요.*3곳 중 1곳은 이때 닫아요/,
+  );
+  assert.deepEqual(
+    [...ui.container.querySelectorAll(".answerDoor")].map((a) =>
+      a.getAttribute("data-kind"),
+    ),
+    ["closed", "men", "untimed"],
+  );
+  assert.equal(
+    ui.container.querySelector(".answerList .answerMap")?.getAttribute("href"),
+    mapUrl(samples[1].name + " 별관"),
+  );
+  assert.match(
+    ui.container.querySelector(".answerList li")!.textContent,
+    /별관.*18:00~22:00.*2026-10-02/,
+  );
+  fireEvent.change(slider, { target: { value: "1380" } });
+  assert.ok(ui.getByText("기록이 있는 3곳 보기"));
+  assert.match(slider.getAttribute("aria-valuetext")!, /밤 11시.*0곳/);
+});
+
+test("토요일에 같은 장소의 여러 화장실을 한 번만 세고, 막대를 옮겨도 문 순서를 유지해요", (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2027-01-01T01:00:00Z"),
+  });
+  Object.assign(w, { matchMedia: () => ({ matches: true }) });
+  const all = places.map((p) => ({ ...wallRecord(p), week: "2026-12-27" }));
+  for (const [items, counts, unknown] of [
+    [doors, [23, 23, 20, 18, 15], 0],
+    [all, [50, 50, 41, 36, 30], 2],
+  ] as const) {
+    const ui = render(<AnswerWall doors={items} slug={slug} />);
+    const slider = ui.getByRole("slider");
+    const links = () => [...ui.container.querySelectorAll(".answerDoor")];
+    fireEvent.click(ui.getByText("똑똑 두드리기"));
+    for (const [i, hour] of [10, 15, 18, 21, 23].entries()) {
+      fireEvent.change(slider, { target: { value: String(hour * 60) } });
+      const current = links();
+      assert.deepEqual(
+        current.map((a) => a.getAttribute("title")),
+        items.map((d) => d.name),
+      );
+      assert.equal(
+        current.filter((a) => a.getAttribute("data-kind") === "men").length,
+        counts[i],
+      );
+      assert.equal(
+        current.filter((a) => a.getAttribute("data-kind") === "untimed").length,
+        unknown,
+      );
+    }
+    ui.unmount();
+  }
 });

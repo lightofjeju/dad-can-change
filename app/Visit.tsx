@@ -6,8 +6,9 @@ import { Icon } from "./icons";
 import { Proof, Recommendation, Count, Door, Memo } from "./Doors";
 import { PlaceSource, QuestionSource } from "./PlaceSource";
 import national from "../data/national.json";
-import { oldRecord, period, answerFact } from "@/lib/measurement";
+import { oldRecord, period } from "@/lib/measurement";
 import { calendar, outing, reminder } from "@/lib/calendar";
+import { weekendText, weekendClosed } from "@/lib/hours";
 import {
   labels,
   mapUrl,
@@ -68,6 +69,30 @@ export function Directions({
     </div>
   );
 }
+function OpeningHours({ room }: { room: Room }) {
+  const { h, d } = room;
+  const text = weekendText(room);
+  const simple =
+    !d || /^(?:상시|24시간|연중무휴|[\d:시분; ]+[~∼～–-][\d:시분; ]+)$/.test(d);
+  const showRaw =
+    !simple ||
+    h === "미개방" ||
+    h === "불규칙" ||
+    text === "여는 시간 기록이 없어요";
+  return (
+    <>
+      {weekendClosed(room) ? (
+        <strong>토·일에는 닫는다고 적혀 있어요</strong>
+      ) : (
+        <small>{text}</small>
+      )}
+      {showRaw && (h || d) && (
+        <small>등록된 글: {[h, d].filter(Boolean).join(" · ")}</small>
+      )}
+    </>
+  );
+}
+
 export function Details({
   room: r,
   summary = false,
@@ -79,6 +104,7 @@ export function Details({
   return (
     <div className="details">
       {!summary && <h3>{r.name}</h3>}
+      <OpeningHours room={r} />
       <p>{r.address}</p>
       <p>
         {r.location && r.kind !== "unknown"
@@ -454,6 +480,7 @@ export function Visit({
             <div className="resultLead">
               <h2>{labels[r.kind]}</h2>
               <h3 className="primaryName">{r.name}</h3>
+              <OpeningHours room={r} />
               <small>
                 <DatedText text={dateText} />
               </small>
@@ -469,6 +496,7 @@ export function Visit({
                     대신 갈 곳 <span>· {basis(first)}</span>
                   </h3>
                   <strong>{first.name}</strong>
+                  <OpeningHours room={first} />
                   <small>
                     {first.date.slice(0, 4)}년 기록 · 기준일{" "}
                     <time>{first.date}</time>
@@ -601,12 +629,7 @@ export function Visit({
         <section className="findings">
           <div className="wrap">
             <h2>찾은 사실</h2>
-            {!open && (
-              <>
-                <p>{answerFact(survey)}이에요.</p>
-                <Proof rows={survey.refs} overall />
-              </>
-            )}
+            {!open && <Proof rows={survey.refs} overall />}
             {findings}
           </div>
         </section>

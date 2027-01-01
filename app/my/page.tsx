@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { places, national, references, saved } from "@/lib/catalog";
-import { primary } from "@/lib/core";
+import { places, national, references, saved, wallRecord } from "@/lib/catalog";
 import { cite, measuredRows } from "@/lib/measurement";
 import { edition, origin } from "@/lib/server";
 import { OwnAnswer } from "../OwnAnswer";
@@ -36,15 +35,10 @@ export default async function Page() {
   const doors = places.flatMap((p) => {
     const q = references(p, rows)[0] ?? references(p, saved)[0];
     if (!q) return [];
-    const r = primary(p.rooms, p.name);
     return [
       {
-        name: p.name,
+        ...wallRecord(p),
         aliases: p.aliases,
-        region: p.region,
-        room: r.name,
-        date: r.date,
-        kind: r.kind,
         slug: q.slug,
         week: q.week,
       },

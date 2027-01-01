@@ -1,6 +1,9 @@
 import { room, type Raw } from "../lib/core";
 import type { Town } from "../lib/towns";
 
+// 자료를 받은 달의 마지막 주말을 집계와 시설 색인에 공통으로 쓴다.
+export const weekend = ["2026-12-26", "2026-12-27"] as const;
+
 // 주소 끝 글자만 검사하면 '출입구' 같은 말도 통과한다. 행정구역이
 // 바뀌면 새 명칭을 먼저 확인한 뒤 이 목록을 갱신한다.
 const districts: Record<string, string> = {
@@ -112,7 +115,7 @@ export function buildTowns(rows: Raw[]) {
       town.yes++;
       town[r.kind]++;
       if (r.kind === "men") {
-        const { name, address, agency, phone } = r;
+        const { name, address, agency, phone, h, d } = r;
         town.rooms.push({
           name,
           address,
@@ -120,6 +123,8 @@ export function buildTowns(rows: Raw[]) {
           phone,
           date,
           dong: neighborhood(t, prefix),
+          ...(h && { h }),
+          ...(d && { d }),
         });
       }
     }

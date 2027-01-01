@@ -84,7 +84,23 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
   const scene = doc.querySelector(".answerScene")!;
   assert.equal(scene.querySelectorAll(".answerDoor").length, 39);
   assert.equal(scene.querySelectorAll(".answerDoor[data-kind]").length, 0);
-  assert.doesNotMatch(scene.textContent, /23곳/);
+  assert.match(
+    scene.querySelector(".answerStatus")!.textContent,
+    /토요일 오전 10시에 두드려 보세요/,
+  );
+  assert.equal(
+    scene.querySelector('input[type="range"]')?.getAttribute("value"),
+    "600",
+  );
+  assert.match(
+    doc.querySelector(".answerTotal h2")!.textContent,
+    /AI 답 318편 중 남자화장실을 말한 답은 0편/,
+  );
+  assert.equal(doc.querySelectorAll(".nightBars i").length, 48);
+  assert.match(
+    doc.querySelector(".answerTotal")!.textContent,
+    /4,057곳 중 토요일 오후 3시에 연다고 적힌 곳은 [\d,]+곳, 밤 10시에는 [\d,]+곳이에요/,
+  );
   assert.ok(
     scene.querySelector('a[href="' + source("attractions-families-ko") + '"]'),
   );
@@ -120,7 +136,7 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
   for (const slug of new Set(saved.map((q) => q.slug)))
     assert.ok(body.includes(source(slug)));
   for (const word of [
-    "화장실을 따로 묻지 않은 나들이 질문 14개의 답 318편 중 남자화장실을 말한 답은 0편",
+    "화장실을 따로 묻지 않은 나들이 질문 14개의 답",
     "등록 기록 9,834건",
     "2026-12-31",
     "근거 질문 보기",

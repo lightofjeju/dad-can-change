@@ -4,6 +4,7 @@ import { TownPage } from "./Town";
 import { Ask } from "./Ask";
 import {
   alternatives,
+  wallRecord,
   evidence,
   newcomers,
   nextPlace,
@@ -73,13 +74,8 @@ function QuestionScene({
     groups[0];
   if (!current) return null;
   const doors = current.items.map((p) => {
-    const r = primary(p.rooms, p.name);
     return {
-      name: p.name,
-      region: p.region,
-      room: r.name,
-      date: r.date,
-      kind: r.kind,
+      ...wallRecord(p),
       week: references(p, current.questions)[0].week,
     };
   });
@@ -304,6 +300,8 @@ export async function Destination({
       ),
     );
   const fresh = newcomers(rows);
+  const spoken = aggregate(rows);
+  const night = national.saturday;
   const dates = checked
     .flatMap((p) => p.rooms.map((r) => r.date))
     .filter(Boolean)
@@ -325,13 +323,56 @@ export async function Destination({
         }
       />
       <section className="wrap answerTotal">
+        <h2>
+          AI 답 {spoken.total}편 중 <br />
+          남자화장실을 말한 답은 <em>{spoken.men}편</em>
+        </h2>
+        <small>
+          화장실을 따로 묻지 않은 나들이 질문{" "}
+          {new Set(rows.map((q) => q.slug)).size}개의 답 ·{" "}
+          <span className="weekLabel">
+            <time>{weeks[0]}</time>~
+            <time dateTime={latest}>
+              {latest?.startsWith(weeks[0].slice(0, 5))
+                ? latest.slice(5)
+                : latest}
+            </time>
+          </span>{" "}
+          측정
+        </small>
         <p>
           AI가 추천한 나들이 장소 가운데 공중화장실 자료와 대조한{" "}
           {checked.length}곳 중 {checked.length - men}곳은 남자화장실에 교환대
           기록이 없어요
         </p>
+        <figure>
+          <figcaption>
+            교환대가 있어도 밤에는 닫는 곳이 많아요. 전국에서 교환대 기록이 있는
+            남자화장실 {night.total.toLocaleString("ko-KR")}곳 중 토요일 오후
+            3시에 연다고 적힌 곳은 {night.open[30].toLocaleString("ko-KR")}곳,
+            밤 10시에는 {night.open[44].toLocaleString("ko-KR")}곳이에요.
+          </figcaption>
+          <div className="nightBars" aria-hidden="true">
+            {night.open.map((n, i) => (
+              <i
+                key={i}
+                data-mark={
+                  i === 30 ? "오후 3시" : i === 44 ? "밤 10시" : undefined
+                }
+                style={{ height: (n / night.total) * 100 + "%" }}
+              />
+            ))}
+          </div>
+          <div className="nightScale" aria-hidden="true">
+            <span>0시</span>
+            <span>6시</span>
+            <span>12시</span>
+            <span>18시</span>
+            <span>24시</span>
+          </div>
+        </figure>
         <small>
-          행정안전부 등록 기록
+          행정안전부 등록 기록 · <time>{national.received}</time>에 받은 자료
           {dates.length > 0 && (
             <> · 기준일 {yearRange(dates[0], dates.at(-1)!)}</>
           )}

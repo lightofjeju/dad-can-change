@@ -44,6 +44,16 @@ w.HTMLElement.prototype.scrollTo = () => {};
 w.HTMLElement.prototype.setPointerCapture = () => {};
 const { render, fireEvent, cleanup, act } =
   await import("@testing-library/react");
+test("상세 기록은 주말 휴관과 등록 원문을 함께 보여 준다", () => {
+  const room = {
+    ...places[0].rooms[0],
+    h: "정시",
+    d: "정시(09:00~18:00), 주말 및 공휴일 미개방",
+  };
+  const detail = renderToStaticMarkup(<Details room={room} />);
+  assert.match(detail, /토·일에는 닫는다고 적혀 있어요/);
+  assert.ok(detail.includes("등록된 글: 정시 · " + room.d));
+});
 test.afterEach(() => {
   cleanup();
   w.localStorage.clear();

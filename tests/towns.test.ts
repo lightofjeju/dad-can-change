@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { buildTowns } from "../scripts/towns";
-import { regions } from "../lib/catalog";
+import { regions, national } from "../lib/catalog";
+import { hours } from "../lib/hours";
 import { phone } from "../lib/core";
 
 const hooks = registerHooks({
@@ -17,6 +18,25 @@ const hooks = registerHooks({
 });
 const { towns, quietTowns, townForRegion } = await import("../lib/towns");
 hooks.deregister();
+
+test("동네 남자화장실 원문으로 토요일 30분별 전국 건수를 대조한다", () => {
+  const rooms = towns.flatMap((t) => t.rooms);
+  assert.ok(rooms.every((r) => r.h || r.d));
+  const open = Array<number>(48).fill(0);
+  let closed = 0,
+    unknown = 0;
+  for (const r of rooms) {
+    const periods = hours(r, "2026-12-26");
+    if (!periods) {
+      unknown++;
+      continue;
+    }
+    if (!periods.length) closed++;
+    for (const [start, end] of periods)
+      for (let i = Math.ceil(start / 30); i * 30 < end; i++) open[i]++;
+  }
+  assert.deepEqual(national.saturday, { total: 4057, open, closed, unknown });
+});
 
 test("전국 관할코드별 화장실 기록과 교환대 위치를 검산한다", () => {
   assert.equal(towns.length, 228);

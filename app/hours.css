@@ -1,0 +1,132 @@
+.visitTime {
+  width: min(100%, 400px);
+  margin: 0 auto;
+  font-size: var(--fs14);
+}
+.visitDays,
+.visitScale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1);
+}
+.visitDays b {
+  margin-right: var(--s2);
+  font-size: var(--fs16);
+}
+.visitDays button {
+  flex: 1;
+  border-radius: var(--s2);
+  border: 1px solid var(--teal);
+  color: var(--teal);
+}
+.visitDays button[aria-pressed="true"] {
+  background: var(--teal);
+  color: var(--paper);
+  text-decoration: underline;
+  text-underline-offset: var(--s1);
+}
+.visitBars {
+  height: var(--s6);
+  margin: var(--s1) var(--s1) 0;
+  display: flex;
+  align-items: end;
+}
+.visitBars i {
+  background: var(--muted);
+  flex: 1;
+  border-inline: 1px solid var(--paper);
+}
+.visitBars i[data-chosen] {
+  background: var(--yellow);
+  outline: 1px solid var(--ink);
+  min-height: var(--s1);
+}
+.visitTime input {
+  display: block;
+  margin: 0;
+  border: 0;
+  height: var(--tap);
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  accent-color: var(--teal);
+}
+.visitScale {
+  line-height: 1.3;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.visitScale b {
+  color: var(--ink);
+}
+.answerKey span {
+  white-space: nowrap;
+}
+.answerKey svg {
+  vertical-align: middle;
+}
+.answerKey b:empty {
+  display: inline-block;
+  width: var(--s3);
+  height: var(--s4);
+  vertical-align: middle;
+  background: var(--yellow);
+  border: 1px solid var(--ink);
+  border-left: var(--s1) solid var(--teal);
+}
+.answerDoor[data-kind="untimed"] span {
+  transform: rotateY(-52deg);
+}
+.answerGrid .answerDoor span svg,
+.answerGrid[data-named] .answerDoor span svg {
+  position: static;
+  width: var(--fs20);
+  height: var(--fs20);
+}
+.answerDoor[data-kind="untimed"] span svg {
+  transform: scaleX(1.4);
+}
+.answerDoor[data-kind="untimed"] span::after {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .answerWall[data-phase="done"] .answerDoor span {
+    transition:
+      transform 200ms ease-out,
+      background-color 200ms;
+  }
+  .answerWall[data-phase="done"] .answerDoor::before {
+    transition: background-color 200ms;
+  }
+}
+@media (max-width: 720px) {
+  .answerGrid:not([data-named]) .answerDoor {
+    max-height: calc(var(--tap) + var(--s1));
+  }
+  .answerWall[data-phase="done"] .answerStatus strong {
+    font-size: var(--fs18);
+  }
+  .answerWall a.answerKnock {
+    font-size: var(--fs16);
+  }
+}
+@media (max-width: 720px) and (min-height: 800px) {
+  .answerGrid:not([data-named]) .answerDoor {
+    max-height: 52px;
+  }
+}
+@media (max-width: 340px) {
+  .answerGrid:not([data-named]) .answerDoor {
+    max-height: var(--tap);
+  }
+  .answerWall[data-phase] .answerStatus strong {
+    font-size: var(--fs16);
+  }
+  .answerWall .answerStatus {
+    letter-spacing: -0.035em;
+  }
+  .answerWall a.answerKnock {
+    padding-inline: var(--s1);
+  }
+}

@@ -87,6 +87,7 @@ async function measure(page: Page) {
       splitDates,
       wall: box(".answerGrid"),
       knock: box(".answerKnock"),
+      visitTime: box(".visitTime"),
       introHeight: Array.from(
         document.querySelectorAll("main > .answerScene,main > .answerTotal"),
       ).reduce((sum, el) => sum + el.getBoundingClientRect().height, 0),
@@ -107,6 +108,7 @@ async function measure(page: Page) {
 
 test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async ({ page }) => {
   test.setTimeout(50000);
+  await page.clock.setFixedTime(new Date("2027-01-01T10:00:00+09:00"));
   const report: Record<string, Awaited<ReturnType<typeof measure>>> = {};
   async function record(state: string) {
     const result = await measure(page);
@@ -124,6 +126,7 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
       expect.soft(result.wall?.top, key).toBeLessThanOrEqual(330);
       expect.soft(result.wall?.inside, key).toBe(true);
       expect.soft(result.knock?.inside, key).toBe(true);
+      expect.soft(result.visitTime?.inside, key).toBe(true);
       // 새 질문 영역을 제외한 기존 홈의 길이도 계속 검사한다.
       expect
         .soft(result.documentHeight - result.introHeight, key)
@@ -171,6 +174,9 @@ test("여섯 화면의 크기와 손가락 조작 범위를 기록한다", async
     await page.locator('[data-ready="true"]').waitFor();
     const town = state === "seogwipo" || state === "mapo";
     if (town) {
+      await expect(page.getByRole("slider", { name: "갈 시각" })).toHaveCount(
+        0,
+      );
       for (const [width, height] of screens) {
         await page.setViewportSize({ width, height });
         await record(state + "-closed");
@@ -279,6 +285,7 @@ test("첫 화면도 휴대폰을 두 번 두드려 한꺼번에 연다", async (
     viewport: { width: 360, height: 721 },
   });
   const page = await context.newPage();
+  await page.clock.setFixedTime(new Date("2027-01-01T10:00:00+09:00"));
   await page.goto("/");
   await page.locator('[data-ready="true"]').first().waitFor();
   const send = (values: number[]) =>
@@ -301,7 +308,7 @@ test("첫 화면도 휴대폰을 두 번 두드려 한꺼번에 연다", async (
   const quiet = Array(8).fill(0);
   await send([...quiet, 16, ...quiet, 16, ...quiet]);
   await expect(page.locator(".answerStatus")).toContainText(
-    "39곳 중 23곳이 대답했어요",
+    "39곳 중 23곳이 대답해요",
   );
   await expect(page.locator('.answerDoor[data-kind="men"]')).toHaveCount(23);
   // 아래쪽 장소 문은 화면 밖이라 함께 열리지 않는다.
@@ -310,6 +317,86 @@ test("첫 화면도 휴대폰을 두 번 두드려 한꺼번에 연다", async (
     "false",
   );
   await context.close();
+});
+
+test("평일 첫 화면에서 키보드로 밤까지 옮기면 문이 닫히고 기록 목록은 남아요", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2027-01-01T14:10:00+09:00"));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.locator('[data-ready="true"]').waitFor();
+  const status = page.locator(".answerStatus");
+  const slider = page.getByRole("slider", { name: "갈 시각" });
+  await expect(status).toContainText("토요일 오전 10시에 두드려 보세요");
+  await expect(slider).toHaveValue("600");
+  await expect(page.locator(".visitBars i")).toHaveCount(33);
+  await page.getByRole("button", { name: "지금", exact: true }).click();
+  await expect(status).toContainText("지금(금요일 오후 2시 10분)");
+  await slider.press("ArrowRight");
+  await expect(status).toContainText("토요일 오후 2시 30분");
+  await page.getByRole("button", { name: "똑똑 두드리기" }).click();
+  await expect(page.locator('.answerDoor[data-kind="men"]')).toHaveCount(23);
+  await slider.press("End");
+  await expect(status).toContainText("토요일 밤 11시, 39곳 중 15곳이 대답해요");
+  await expect(page.locator('.answerDoor[data-kind="men"]')).toHaveCount(15);
+  await expect(page.locator('.answerDoor[data-kind="closed"]')).toHaveCount(8);
+  await expect(page.locator(".visitBars i[data-chosen]")).toHaveCount(1);
+  await expect(
+    page.getByRole("link", { name: "기록이 있는 23곳 보기" }),
+  ).toBeVisible();
+  await expect(slider).toHaveAttribute("aria-valuetext", /밤 11시.*15곳/);
+});
+
+for (const [width, height] of [
+  [320, 640],
+  [360, 721],
+  [390, 844],
+])
+  test(`두드린 뒤에도 문과 단추가 제자리에 있어요 ${width}`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date("2027-01-01T10:00:00+09:00"));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const top = () =>
+      page.locator(".answerKnock").evaluate((e) => {
+        const { top, bottom } = e.getBoundingClientRect();
+        return { top, inside: bottom <= innerHeight };
+      });
+    const before = await top();
+    await page.getByRole("button", { name: "똑똑 두드리기" }).click();
+    await expect(page.locator("a.answerKnock")).toBeVisible();
+    await page.evaluate(() => scrollTo(0, 0));
+    for (const minute of ["600", "1290", "1380"]) {
+      await page.getByRole("slider", { name: "갈 시각" }).fill(minute);
+      await page.evaluate(() => scrollTo(0, 0));
+      const after = await top();
+      expect(Math.abs(after.top - before.top), minute).toBeLessThanOrEqual(8);
+      expect(after.inside, minute).toBe(true);
+    }
+  });
+
+test("일요일 낮에는 한국 시각을 쓰고 질문 화면도 같은 시각으로 시작해요", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2027-01-03T13:12:00+09:00"));
+  for (const route of ["/", "/q/attractions-families-ko"]) {
+    await page.goto(route);
+    await expect(page.locator(".answerStatus")).toContainText(
+      "지금(일요일 오후 1시 12분)",
+    );
+    await expect(
+      page.getByRole("button", { name: "지금", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    const slider = page.getByRole("slider", { name: "갈 시각" });
+    await expect(slider).toHaveAttribute("aria-valuetext", /오후 1시 12분/);
+    await slider.press("ArrowRight");
+    await expect(page.locator(".answerStatus")).toContainText(
+      "일요일 오후 1시 30분",
+    );
+  }
 });
 
 for (const ms of [16, 33])

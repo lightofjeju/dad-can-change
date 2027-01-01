@@ -19,6 +19,8 @@ import {
   national,
 } from "../lib/catalog";
 import map from "../data/place-map.json";
+import areas from "../data/areas.json";
+import { weekendClosed } from "../lib/hours";
 
 test("네 주 원문과 관리번호 대조", () => {
   const stats = aggregate(saved);
@@ -49,12 +51,69 @@ test("네 주 원문과 관리번호 대조", () => {
     ),
     [53, 40, 33],
   );
-  assert.deepEqual(national, {
+  const { saturday, ...totals } = national;
+  assert.deepEqual(totals, {
     total: 53780,
     yes: 9834,
     women: 5752,
     received: "2026-12-31",
   });
+  assert.equal(saturday.total, 4057);
+  assert.equal(saturday.open.length, 48);
+});
+test("빈 원문은 빼고 같은 화장실을 합칠 때 최신 기준일의 시간만 쓴다", () => {
+  const row = {
+    RSTRM_NM: "화장실",
+    MNG_NO: "1",
+    DAT_CRTR_YMD: "2025-11-01",
+    OPN_HR: "정시",
+    OPN_HR_DTL: "09:00~18:00",
+  };
+  const older = room(row);
+  const newer = room({
+    ...row,
+    MNG_NO: "2",
+    DAT_CRTR_YMD: "2026-11-01",
+    OPN_HR: "상시",
+    OPN_HR_DTL: "",
+  });
+  assert.deepEqual([older.h, older.d], ["정시", "09:00~18:00"]);
+  for (const pair of [
+    [newer, older],
+    [older, newer],
+  ]) {
+    const [merged] = mergeRooms(pair);
+    assert.equal(merged.h, "상시");
+    assert.ok(!("d" in merged));
+  }
+  assert.ok(!("h" in room({})));
+});
+test("토·일 모두 닫는 남자화장실은 대표를 고를 때 뒤로 보낸다", () => {
+  const same = {
+    ...places[0].rooms[0],
+    kind: "men" as const,
+    name: "공원",
+    h: "정시",
+    d: "평일 09:00~18:00",
+  };
+  const unknown = { ...same, name: "입구", d: "근무시간" };
+  const weekend = { ...same, name: "정문", d: "월~토 09:00~18:00" };
+  assert.equal(primary([same, unknown], same.name, "2026-12-26"), unknown);
+  assert.equal(primary([same, weekend], same.name, "2026-12-26"), weekend);
+});
+test("대신 갈 곳은 주말에 모두 닫는 곳을 마지막에 두고 각 묶음 안에서 도로명과 동을 우선한다", () => {
+  assert.equal(Object.values(areas).flat().length, 1404);
+  const p = lookup.get("스퀘어원")!;
+  const saturday = "2026-12-26";
+  const list = alternatives(p, saturday);
+  const ranks = list.map(
+    (r) => (weekendClosed(r, saturday) ? 3 : 0) + priority(p.rooms, r),
+  );
+  assert.deepEqual([...new Set(ranks)], [0, 1, 2, 4, 5]);
+  assert.deepEqual(
+    ranks,
+    [...ranks].sort((a, b) => a - b),
+  );
 });
 test("휴대전화, 누락, 모순된 기록", () => {
   for (const n of [

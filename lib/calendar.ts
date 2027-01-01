@@ -1,4 +1,6 @@
 import { labels, type Room } from "./core";
+import { nextSaturday, weekendText } from "./hours";
+export { nextSaturday };
 const escape = (s: string) =>
   s
     .replaceAll("\\", "\\\\")
@@ -21,12 +23,6 @@ function fold(s: string) {
 }
 const hour = 3600000;
 const korea = (now: Date) => new Date(+now + 9 * hour);
-// 저장 키는 월요일부터 일요일까지 같은 토요일로 유지한다.
-export function nextSaturday(now = new Date()) {
-  const d = korea(now);
-  d.setUTCDate(d.getUTCDate() + 6 - (d.getUTCDay() || 7));
-  return d.toISOString().slice(0, 10);
-}
 export function outing(now: Date) {
   const d = korea(now);
   const day = d.getUTCDay();
@@ -60,6 +56,7 @@ export function calendar(name: string, r: Room, now = new Date(), url = "") {
   const info = [
     r.name,
     labels[r.kind],
+    weekendText(r, nextSaturday(start)),
     r.location,
     r.agency,
     r.phone,

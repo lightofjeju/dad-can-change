@@ -4,7 +4,7 @@ import type { Room } from "./core";
 
 export type TownRoom = Pick<
   Room,
-  "name" | "address" | "agency" | "phone" | "date" | "dong"
+  "name" | "address" | "agency" | "phone" | "date" | "dong" | "h" | "d"
 >;
 export type Town = {
   code: string;

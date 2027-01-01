@@ -284,6 +284,56 @@ a.answerKnock {
   font-size: var(--fs18);
   font-weight: 700;
 }
+.answerTotal h2 {
+  font-size: var(--fs24);
+  line-height: 1.35;
+}
+.answerTotal h2 em {
+  font-style: normal;
+  color: var(--teal);
+  text-decoration: underline;
+  text-decoration-color: var(--yellow);
+  text-decoration-thickness: var(--s2);
+  text-underline-offset: var(--s1);
+}
+.answerTotal figure {
+  margin: var(--s4) 0;
+}
+/* 막대 하나가 30분이다. 노란 두 막대는 글에 적은 오후 3시와 밤 10시다. */
+.nightBars {
+  height: 112px;
+  margin-top: 40px;
+  display: flex;
+  align-items: end;
+  border-bottom: 2px solid var(--ink);
+}
+.nightBars i {
+  flex: 1;
+  position: relative;
+  background: var(--teal);
+  border-inline: 1px solid var(--paper);
+}
+.nightBars i[data-mark] {
+  background: var(--yellow);
+  outline: 1px solid var(--ink);
+}
+.nightBars i[data-mark]::after {
+  content: attr(data-mark);
+  position: absolute;
+  bottom: calc(100% + var(--s2));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: var(--fs14);
+  font-style: normal;
+  font-weight: 700;
+}
+.nightScale {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs14);
+  color: var(--muted);
+}
 @media (max-width: 720px) {
   .answerScene {
     padding-block: var(--s2);

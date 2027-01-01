@@ -140,13 +140,19 @@ test("관리번호가 맞고 저장본보다 오래되지 않았을 때만 적�
             DIAP_EXCHCON_EN: "Y",
             DIAP_EXCHCON_PLC: "남자화장실",
             DAT_CRTR_YMD: date,
+            OPN_HR: "정시",
+            OPN_HR_DTL: "09:00~18:00",
           },
         ],
       });
     });
   assert.equal((await read("other")).value, base);
   assert.equal((await read(base.id, "2000-01-01")).value, base);
-  assert.equal((await read(base.id)).value.kind, "men");
+  const fresh = (await read(base.id)).value;
+  assert.deepEqual(
+    [fresh.kind, fresh.h, fresh.d],
+    ["men", "정시", "09:00~18:00"],
+  );
 });
 test("동시 요청 병합과 날짜별 500회 제한", async () => {
   let calls = 0;

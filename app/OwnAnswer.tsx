@@ -2,6 +2,7 @@
 
 import { useContext, useRef, useState } from "react";
 import { mapUrl, pathFor, townPath } from "@/lib/core";
+import type { VisitRecord } from "./VisitTime";
 import { readAnswer, type Standing } from "@/lib/own";
 import { AnswerWall, doorLabels, type Answer } from "./AnswerWall";
 import { Icon } from "./icons";
@@ -9,7 +10,7 @@ import { SourceLine } from "./PlaceSource";
 import { Context, TownPicker } from "./Shell";
 
 export type OwnDoor = Answer & { aliases: string[]; slug: string };
-function RecordDetail({ door }: { door: Standing }) {
+function RecordDetail({ door }: { door: VisitRecord }) {
   const { name, kind, region, slug, date, week, room, several } = door;
   const { list, save } = useContext(Context);
   if (kind === "missing")
@@ -35,8 +36,9 @@ function RecordDetail({ door }: { door: Standing }) {
     );
   return (
     <>
-      <strong>{doorLabels[kind]}</strong>
+      <strong>{doorLabels[door.state]}</strong>
       {room && room !== name && <div>{room}</div>}
+      {door.schedule && <div>{door.schedule}</div>}
       <small>
         {region} · 행정안전부 기준일 <time>{date}</time>
       </small>
@@ -44,7 +46,9 @@ function RecordDetail({ door }: { door: Standing }) {
       {kind === "men" && (
         <div className="ownLinks">
           <a
-            href={mapUrl(region + " " + name)}
+            href={mapUrl(
+              region + " " + (room.includes(name) ? room : name + " " + room),
+            )}
             target="_blank"
             rel="noreferrer"
             aria-label={name + " 길찾기"}
@@ -144,7 +148,7 @@ export function OwnAnswer({ doors }: { doors: OwnDoor[] }) {
         <AnswerWall
           doors={result}
           slug=""
-          ownRecords={(done) => (
+          ownRecords={(done, selected) => (
             <div className="answerResults">
               <h2 id="answered" tabIndex={-1}>
                 {done ? "장소별 결과" : "답에서 찾은 장소"} {result.length}곳
@@ -175,7 +179,7 @@ export function OwnAnswer({ doors }: { doors: OwnDoor[] }) {
                         빼기
                       </button>
                     </div>
-                    {done && <RecordDetail door={door} />}
+                    {done && <RecordDetail door={selected[i]} />}
                   </li>
                 ))}
               </ul>

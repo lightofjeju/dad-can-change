@@ -2,8 +2,10 @@ import data from "../data/places.json";
 import questions from "../data/questions.json";
 import areas from "../data/areas.json";
 import totals from "../data/national.json";
+import { weekendClosed } from "./hours";
 import {
   classify,
+  primary,
   priority,
   mergeRooms,
   type Referral,
@@ -21,12 +23,26 @@ export const lookup = new Map(
   places.flatMap((p) => [p.name, ...p.aliases].map((n) => [n, p] as const)),
 );
 export const firstPlace = lookup.get("전주 한옥마을")!;
+export function wallRecord(p: Place) {
+  const r = primary(p.rooms, p.name);
+  const rooms = [r, ...p.rooms.filter((o) => o !== r)]
+    .filter((o) => o.kind === "men")
+    .map(({ name, date, h, d }) => ({ name, date, h, d }));
+  return {
+    name: p.name,
+    region: p.region,
+    room: r.name,
+    date: r.date,
+    kind: r.kind,
+    rooms,
+  };
+}
 export function references(p: Place, rows: Question[]) {
   return rows
     .filter((q) => q.names.some((n) => lookup.get(n)?.name === p.name))
     .sort((a, b) => b.week.localeCompare(a.week));
 }
-export function alternatives(p: Place) {
+export function alternatives(p: Place, saturday?: string) {
   const local = places
     .filter((a) => a.region === p.region && a.name !== p.name)
     .flatMap((a) =>
@@ -40,7 +56,13 @@ export function alternatives(p: Place) {
     ...((areas as Record<string, Room[]>)[p.region] ?? []),
   ])
     .filter((r) => !(r.ids ?? [r.id]).some((id) => used.has(id)))
-    .sort((a, b) => priority(p.rooms, a) - priority(p.rooms, b));
+    .map((room) => ({
+      room,
+      closed: Number(weekendClosed(room, saturday)),
+      rank: priority(p.rooms, room),
+    }))
+    .sort((a, b) => a.closed - b.closed || a.rank - b.rank)
+    .map(({ room }) => room);
 }
 export function evidence(p: Place, rows: Question[]): Referral {
   const refs = references(p, rows);

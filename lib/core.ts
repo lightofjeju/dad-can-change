@@ -1,3 +1,5 @@
+import { weekendClosed } from "./hours";
+
 export type Kind = "men" | "women" | "none" | "unknown";
 export type Room = {
   id: string;
@@ -13,6 +15,8 @@ export type Room = {
   road: string;
   dong: string;
   location: string;
+  h?: string;
+  d?: string;
 };
 export type Place = {
   name: string;
@@ -71,6 +75,8 @@ export function room(t: Raw): Room {
     name: t.RSTRM_NM?.trim(),
     address,
     date: t.DAT_CRTR_YMD,
+    ...(t.OPN_HR?.trim() && { h: t.OPN_HR }),
+    ...(t.OPN_HR_DTL?.trim() && { d: t.OPN_HR_DTL }),
     kind: location.includes("남자화장실")
       ? "men"
       : location === "여자화장실"
@@ -363,7 +369,7 @@ export const mapUrl = (name: string) =>
 export const pathFor = (name: string) => "/p/" + encodeURIComponent(name);
 export const townPath = (name: string) => "/t/" + encodeURIComponent(name);
 export const regionPath = (name: string) => "/r/" + encodeURIComponent(name);
-export function primary(rooms: Room[], name = "") {
+export function primary(rooms: Room[], name = "", saturday?: string) {
   const kind = classify(rooms);
   const place = compactName(name);
   const score = (r: Room) => {
@@ -373,7 +379,10 @@ export function primary(rooms: Room[], name = "") {
     if (label.includes(place)) return 2;
     return label.includes(compactName(name.split(" ").at(-1)!)) ? 1 : 0;
   };
-  return rooms
+  const candidates = rooms
     .filter((r) => r.kind === kind)
-    .sort((a, b) => score(b) - score(a) || b.date.localeCompare(a.date))[0]!;
+    .sort((a, b) => score(b) - score(a) || b.date.localeCompare(a.date));
+  if (kind === "men" && candidates.length > 1)
+    return candidates.find((r) => !weekendClosed(r, saturday)) ?? candidates[0];
+  return candidates[0];
 }

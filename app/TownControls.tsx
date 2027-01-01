@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { mapUrl, townPath } from "@/lib/core";
+import { weekendText } from "@/lib/hours";
 import { oldRecord, yearRange } from "@/lib/measurement";
 import type { Town } from "@/lib/towns";
 import { reduce } from "./Doors";
@@ -292,6 +293,7 @@ function RoomList({ name, rooms }: Pick<Town, "name" | "rooms">) {
         <li key={i}>
           <div>
             <h3>{r.name}</h3>
+            <p>{weekendText(r)}</p>
             <p>{r.address || "주소 미기재"}</p>
             <small>
               자료 기준일 <time>{r.date}</time>
