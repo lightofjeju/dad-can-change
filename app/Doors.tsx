@@ -184,6 +184,7 @@ export function Door({
   hall = false,
   buttonRef,
   date = "",
+  room = "남자화장실",
 }: {
   kind: Kind;
   name: string;
@@ -192,6 +193,7 @@ export function Door({
   hall?: boolean;
   buttonRef?: React.RefObject<HTMLButtonElement | null>;
   date?: string;
+  room?: string;
 }) {
   const [drag, move] = useState(0);
   const start = useRef<number | null>(null),
@@ -241,9 +243,7 @@ export function Door({
       aria-expanded={open}
       aria-controls={hall ? undefined : "result"}
       aria-label={
-        name +
-        " · " +
-        (open ? "문 닫기" : "남자화장실 문 두드리거나 밀어서 열기")
+        name + " · " + (open ? "문 닫기" : room + " 문 두드리거나 밀어서 열기")
       }
       onPointerDown={(e) => {
         if ((!e.isPrimary && e.pointerType === "touch") || e.button > 0) return;
@@ -285,7 +285,13 @@ export function Door({
         skip.current = false;
       }}
     >
-      <Scene year={date.slice(0, 4)} open={open} kind={kind} drag={drag} />
+      <Scene
+        year={date.slice(0, 4)}
+        open={open}
+        kind={kind}
+        drag={drag}
+        room={room}
+      />
       {phase && (
         <span key={phase} aria-hidden="true" className={"knocking " + phase}>
           {phase === "silence" ? "대답이 없어요" : "똑똑"}

@@ -57,20 +57,22 @@ test("질문에 나온 장소마다 문 하나가 있고 대답하기 전에는 
   links.forEach((link, i) => {
     assert.equal(link.getAttribute("href"), pathFor(doors[i].name));
     assert.ok(link.getAttribute("aria-label")?.includes(doors[i].name));
-    assert.equal(link.getAttribute("data-kind"), null);
+    assert.equal(link.getAttribute("data-state"), null);
   });
   fireEvent.click(ui.getByText("똑똑 두드리기"));
   act(() => t.mock.timers.tick(600));
-  assert.equal(ui.container.querySelectorAll("[data-kind]").length, 0);
+  assert.equal(ui.container.querySelectorAll("[data-state]").length, 0);
   assert.doesNotMatch(ui.getByRole("status").textContent, /23곳/);
   fireEvent.click(ui.getByText("똑똑 두드리기"));
   act(() => t.mock.timers.tick(220));
   assert.deepEqual(vibrations, [[40, 90, 40]]);
   act(() => t.mock.timers.tick(1020));
-  const open = links.filter((link) => link.getAttribute("data-kind") === "men");
+  const open = links.filter(
+    (link) => link.getAttribute("data-state") === "open",
+  );
   assert.equal(open.length, 23);
   assert.ok(open.every((a) => a.querySelector("svg")));
-  assert.ok(ui.getByRole("status").textContent.includes("39곳 중 23곳"));
+  assert.ok(ui.getByRole("status").textContent.includes("아빠에게 23곳"));
   assert.deepEqual(
     open.map((a) => a.getAttribute("href")),
     doors
@@ -78,10 +80,7 @@ test("질문에 나온 장소마다 문 하나가 있고 대답하기 전에는 
       .map((d) => pathFor(d.name) + "#result-2027-01-02-600"),
   );
   assert.ok(ui.getByText("남자화장실에 기록이 있는 23곳"));
-  assert.equal(
-    ui.getByText("기록이 있는 23곳 보기").getAttribute("href"),
-    "#answered",
-  );
+  assert.equal(ui.getByText("23곳 보기").getAttribute("href"), "#answered");
   const results = () => [...ui.container.querySelectorAll(".answerList li")];
   assert.equal(results().length, 5);
   fireEvent.click(ui.getByText(/18곳 더 보기/));
@@ -113,9 +112,9 @@ test("질문에 나온 장소마다 문 하나가 있고 대답하기 전에는 
   assert.ok(
     ui.getByText("남자화장실에 기록이 있는 " + results().length + "곳"),
   );
-  fireEvent.click(ui.getByText("다시"));
+  fireEvent.click(ui.getByText("엄마가 두드리면?"));
   assert.equal(results().length, 0);
-  assert.equal(ui.container.querySelectorAll("[data-kind]").length, 0);
+  assert.equal(ui.container.querySelectorAll("[data-state]").length, 0);
   ui.unmount();
   act(() => t.mock.timers.tick(2000));
   assert.equal(vibrations.length, 1);
@@ -132,10 +131,10 @@ test("움직임을 줄이면 즉시 열리고 닫힌 문 세 종류를 구별해
   );
   fireEvent.click(ui.getByText("똑똑 두드리기"));
   assert.ok(
-    ui.getByRole("status").textContent.includes("3곳 중 0곳이 대답해요"),
+    ui.getByRole("status").textContent.includes("아빠에게 0곳이 대답해요"),
   );
   assert.equal(ui.container.querySelector("#answered"), null);
-  assert.equal(ui.queryByText("다시"), null);
+  assert.ok(ui.getByText("엄마가 두드리면?"));
   assert.equal(
     ui.getByText("우리 동네에서 찾기").getAttribute("href"),
     "/#neighborhood",
@@ -211,14 +210,14 @@ test("받은 답을 붙여 넣으면 그 답의 장소만 문으로 서고 못 �
     ),
     [a.name, b.name, "수원 별빛상상놀이터", "율동공원"],
   );
-  assert.equal(ui.container.querySelector("[data-kind]"), null);
+  assert.equal(ui.container.querySelector("[data-state]"), null);
   fireEvent.click(ui.getByText("똑똑 두드리기"));
   assert.match(
     ui.getByRole("status").textContent,
-    /4곳 중 1곳이 대답해요.*1곳은 공중화장실 자료에서 못 찾았어요/,
+    /아빠에게 1곳이 대답해요.*1곳은 공중화장실 자료에서 못 찾았어요/,
   );
   const missing = ui.container.querySelector(
-    '.answerDoor[data-kind="missing"]',
+    '.answerDoor[data-state="missing"]',
   )!;
   assert.match(
     missing.getAttribute("aria-label")!,
@@ -243,7 +242,22 @@ test("받은 답을 붙여 넣으면 그 답의 장소만 문으로 서고 못 �
   assert.doesNotMatch(records[3].textContent, /측정 주|GenRank/);
   fireEvent.click(ui.getByLabelText("수원 별빛상상놀이터 문 빼기"));
   assert.equal(ui.container.querySelectorAll(".answerDoor").length, 3);
-  assert.match(ui.getByRole("status").textContent, /3곳 중 1곳이 대답해요/);
+  assert.match(ui.getByRole("status").textContent, /아빠에게 1곳이 대답해요/);
+  // 엄마로 바꾼 뒤에는 장소 링크도 엄마 기준으로 이어지고, 문을 빼도 수가 맞는다.
+  fireEvent.click(ui.getByText("엄마가 두드리면?"));
+  const count = () =>
+    +ui.getByRole("status").textContent!.match(/엄마에게 (\d+)곳이/)![1];
+  const open = () =>
+    ui.container.querySelectorAll('.answerDoor[data-state="open"]').length;
+  assert.equal(count(), open());
+  const before = ui.container.querySelector(".ownRecords li")!;
+  assert.match(before.textContent!, /여자화장실에 기록이 있어요/);
+  assert.match(
+    before.querySelector(".ownName a")!.getAttribute("href")!,
+    /-mom$/,
+  );
+  fireEvent.click(ui.getByLabelText(a.name + " 문 빼기"));
+  assert.equal(count(), open());
   fireEvent.click(ui.getByText("다른 답 붙여 넣기"));
   stand("집에서 쉬세요.");
   await ui.findByText("답에서 장소 이름을 찾지 못했어요");
@@ -270,7 +284,7 @@ test("새 장소는 등록 자료만 표시하고, 자료에 없는 문만 남�
   await ui.findByText("똑똑 두드리기", {}, { timeout: 5000 });
   fireEvent.click(ui.getByLabelText("새싹놀이터박물관 문 빼기"));
   fireEvent.click(ui.getByText("똑똑 두드리기"));
-  assert.match(ui.getByRole("status").textContent, /2곳 중 1곳이 대답해요/);
+  assert.match(ui.getByRole("status").textContent, /아빠에게 1곳이 대답해요/);
   assert.ok(ui.getByText("영랑호 범바위"));
   assert.equal(ui.container.querySelectorAll(".answerDoor svg").length, 1);
   assert.equal(ui.container.querySelector(".sourceLine, .answerSave"), null);
@@ -362,18 +376,18 @@ test("기록별로 닫음과 시간 미상을 가르고, 열린 화장실로 목
   fireEvent.click(ui.getByText("똑똑 두드리기"));
   assert.match(
     status.textContent,
-    /3곳 중 2곳이 대답해요.*1곳은 여는 시간을 알 수 없어요/,
+    /아빠에게 2곳이 대답해요.*1곳은 여는 시간을 알 수 없어요/,
   );
   fireEvent.change(slider, { target: { value: "1260" } });
   assert.match(
     status.textContent,
-    /토요일 밤 9시, 3곳 중 1곳이 대답해요.*3곳 중 1곳은 이때 닫아요/,
+    /토요일 밤 9시, 아빠에게 1곳이 대답해요.*3곳 중 1곳은 이때 닫아요/,
   );
   assert.deepEqual(
     [...ui.container.querySelectorAll(".answerDoor")].map((a) =>
-      a.getAttribute("data-kind"),
+      a.getAttribute("data-state"),
     ),
-    ["closed", "men", "untimed"],
+    ["closed", "open", "untimed"],
   );
   assert.equal(
     ui.container.querySelector(".answerList .answerMap")?.getAttribute("href"),
@@ -384,7 +398,7 @@ test("기록별로 닫음과 시간 미상을 가르고, 열린 화장실로 목
     /별관.*18:00~22:00.*2026-10-02/,
   );
   fireEvent.change(slider, { target: { value: "1380" } });
-  assert.ok(ui.getByText("기록이 있는 3곳 보기"));
+  assert.ok(ui.getByText("3곳 보기"));
   assert.match(slider.getAttribute("aria-valuetext")!, /밤 11시.*0곳/);
 });
 
@@ -411,14 +425,62 @@ test("토요일에 같은 장소의 여러 화장실을 한 번만 세고, 막�
         items.map((d) => d.name),
       );
       assert.equal(
-        current.filter((a) => a.getAttribute("data-kind") === "men").length,
+        current.filter((a) => a.getAttribute("data-state") === "open").length,
         counts[i],
       );
       assert.equal(
-        current.filter((a) => a.getAttribute("data-kind") === "untimed").length,
+        current.filter((a) => a.getAttribute("data-state") === "untimed")
+          .length,
         unknown,
       );
     }
     ui.unmount();
   }
+});
+
+test("같은 문을 엄마가 두드리면 여자화장실 기록으로 열리고, 아빠에게 안 열리는 문을 가려 줘요", (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2027-01-01T10:00:00+09:00"),
+  });
+  Object.assign(w, { matchMedia: () => ({ matches: true }) });
+  const ui = render(<AnswerWall doors={doors} slug={slug} />);
+  const status = ui.getByRole("status");
+  const count = (selector: string) =>
+    ui.container.querySelectorAll(".answerDoor" + selector).length;
+  fireEvent.click(ui.getByText("똑똑 두드리기"));
+  assert.match(status.textContent, /아빠에게 23곳이 대답해요/);
+  assert.equal(count("[data-alone]"), 0);
+  fireEvent.click(ui.getByText("엄마가 두드리면?"));
+  assert.match(
+    status.textContent,
+    /엄마에게 32곳이 대답해요.*주황 문 10곳은 아빠에게 안 열려요/,
+  );
+  assert.equal(count('[data-state="open"]'), 32);
+  assert.equal(count("[data-alone]"), 10);
+  // 32 - 23 = 9가 아니라 10인 까닭: 아빠에게만 열리는 문이 한 곳 있다.
+  assert.equal(
+    doors.filter((d) => d.kind === "men" && !d.moms.length).length,
+    1,
+  );
+  assert.ok(ui.getByText("여자화장실에 기록이 있는 32곳"));
+  // 시각 막대도 두드리는 사람의 기록을 센다.
+  assert.match(
+    ui.getByRole("slider").getAttribute("aria-valuetext")!,
+    /32곳 열림/,
+  );
+  const women = doors.find((d) => d.kind === "women" && d.moms.length)!;
+  const door = ui.container.querySelector(
+    `.answerDoor[title="${women.name}"]`,
+  )!;
+  assert.match(
+    door.getAttribute("aria-label")!,
+    /여자화장실에 기록이 있어요 · 아빠에게는 안 열려요/,
+  );
+  fireEvent.click(ui.getByText("아빠가 두드리면?"));
+  assert.equal(count('[data-state="open"]'), 23);
+  assert.match(
+    door.getAttribute("aria-label")!,
+    /여자화장실에만 기록이 있어요/,
+  );
 });

@@ -83,7 +83,7 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
   );
   const scene = doc.querySelector(".answerScene")!;
   assert.equal(scene.querySelectorAll(".answerDoor").length, 39);
-  assert.equal(scene.querySelectorAll(".answerDoor[data-kind]").length, 0);
+  assert.equal(scene.querySelectorAll(".answerDoor[data-state]").length, 0);
   assert.match(
     scene.querySelector(".answerStatus")!.textContent,
     /토요일 오전 10시에 두드려 보세요/,
@@ -97,6 +97,20 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
     /AI 답 318편 중 남자화장실을 말한 답은 0편/,
   );
   assert.equal(doc.querySelectorAll(".nightBars i").length, 48);
+  // 숫자 옆에 그 숫자를 만든 장소와 두 원본이 함께 있다.
+  assert.match(
+    doc.querySelector(".pairBars")!.textContent,
+    /엄마 여자화장실 91곳.*아빠 남자화장실 53곳/,
+  );
+  const records = [...doc.querySelectorAll(".momOnly li")];
+  assert.equal(records.length, 5);
+  for (const li of records) {
+    const place = lookup.get(li.querySelector("a")!.textContent!)!;
+    assert.ok(place.rooms.every((r) => r.kind !== "men"));
+    assert.match(li.textContent!, /추천한 답 \d+편.*기준일 \d{4}-\d\d-\d\d/);
+    assert.ok(li.querySelector('a[href*="/ko-kr/e/"]'));
+    assert.ok(li.querySelector('a[href*="/ko-kr/q/"]'));
+  }
   assert.match(
     doc.querySelector(".answerTotal")!.textContent,
     /4,057곳 중 토요일 오후 3시에 연다고 적힌 곳은 [\d,]+곳, 밤 10시에는 [\d,]+곳이에요/,
@@ -107,11 +121,12 @@ test("첫 HTML의 첫 문장, 질문 연결, 새 문, 집계와 공유 그림", 
   assert.equal(scene.querySelectorAll('a[href*="/ko-kr/e/"]').length, 39);
   assert.match(scene.textContent, /행정안전부.*기준일/);
   assert.equal(
-    doc.querySelector(".answerTotal summary")?.textContent,
+    doc.querySelector(".answerTotal details:last-child summary")?.textContent,
     "집계한 질문 14개",
   );
   assert.equal(
-    doc.querySelectorAll('.answerTotal a[href*="/ko-kr/q/"]').length,
+    doc.querySelectorAll('.answerTotal details:last-child a[href*="/ko-kr/q/"]')
+      .length,
     14,
   );
   for (const row of doc.querySelectorAll(".fresh > div > div")) {

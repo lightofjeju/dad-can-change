@@ -308,9 +308,9 @@ test("첫 화면도 휴대폰을 두 번 두드려 한꺼번에 연다", async (
   const quiet = Array(8).fill(0);
   await send([...quiet, 16, ...quiet, 16, ...quiet]);
   await expect(page.locator(".answerStatus")).toContainText(
-    "39곳 중 23곳이 대답해요",
+    "아빠에게 23곳이 대답해요",
   );
-  await expect(page.locator('.answerDoor[data-kind="men"]')).toHaveCount(23);
+  await expect(page.locator('.answerDoor[data-state="open"]')).toHaveCount(23);
   // 아래쪽 장소 문은 화면 밖이라 함께 열리지 않는다.
   await expect(page.locator(".hero .scene")).toHaveAttribute(
     "aria-expanded",
@@ -336,15 +336,15 @@ test("평일 첫 화면에서 키보드로 밤까지 옮기면 문이 닫히고 
   await slider.press("ArrowRight");
   await expect(status).toContainText("토요일 오후 2시 30분");
   await page.getByRole("button", { name: "똑똑 두드리기" }).click();
-  await expect(page.locator('.answerDoor[data-kind="men"]')).toHaveCount(23);
+  await expect(page.locator('.answerDoor[data-state="open"]')).toHaveCount(23);
   await slider.press("End");
-  await expect(status).toContainText("토요일 밤 11시, 39곳 중 15곳이 대답해요");
-  await expect(page.locator('.answerDoor[data-kind="men"]')).toHaveCount(15);
-  await expect(page.locator('.answerDoor[data-kind="closed"]')).toHaveCount(8);
+  await expect(status).toContainText(
+    "토요일 밤 11시, 아빠에게 15곳이 대답해요",
+  );
+  await expect(page.locator('.answerDoor[data-state="open"]')).toHaveCount(15);
+  await expect(page.locator('.answerDoor[data-state="closed"]')).toHaveCount(8);
   await expect(page.locator(".visitBars i[data-chosen]")).toHaveCount(1);
-  await expect(
-    page.getByRole("link", { name: "기록이 있는 23곳 보기" }),
-  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "23곳 보기" })).toBeVisible();
   await expect(slider).toHaveAttribute("aria-valuetext", /밤 11시.*15곳/);
 });
 
@@ -376,6 +376,13 @@ for (const [width, height] of [
       expect(Math.abs(after.top - before.top), minute).toBeLessThanOrEqual(8);
       expect(after.inside, minute).toBe(true);
     }
+    // 엄마로 바꿔 두드려도 같은 자리에 있다.
+    await page.getByRole("button", { name: "엄마가 두드리면?" }).click();
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(page.locator(".answerDoor[data-alone]").first()).toBeVisible();
+    const swapped = await top();
+    expect(Math.abs(swapped.top - before.top)).toBeLessThanOrEqual(8);
+    expect(swapped.inside).toBe(true);
   });
 
 test("일요일 낮에는 한국 시각을 쓰고 질문 화면도 같은 시각으로 시작해요", async ({

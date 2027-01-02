@@ -42,7 +42,7 @@ function Plant() {
     </svg>
   );
 }
-function Sign() {
+function Sign({ room }: { room: string }) {
   return (
     <span className="sign">
       <svg viewBox="0 0 100 100" aria-hidden="true" fill="currentColor">
@@ -58,7 +58,7 @@ function Sign() {
           strokeLinecap="round"
         />
       </svg>
-      남자화장실
+      {room}
     </span>
   );
 }
@@ -67,11 +67,13 @@ export function Scene({
   kind,
   drag,
   year,
+  room = "남자화장실",
 }: {
   open: boolean;
   kind: Kind;
   drag: number;
   year: string;
+  room?: string;
 }) {
   return (
     <span className="set" aria-hidden="true">
@@ -81,7 +83,7 @@ export function Scene({
       <span className="frame">
         <span className="inside">
           <span className="roomName">
-            {kind === "men" ? "기저귀 교환대" : "남자화장실"}
+            {kind === "men" ? "기저귀 교환대" : room}
             {year && <b>{year}년 기록</b>}
           </span>
           {kind === "men" ? (
@@ -126,7 +128,7 @@ export function Scene({
               : undefined
           }
         >
-          <Sign />
+          <Sign room={room} />
           <i className="hinge" />
           <i className="hinge second" />
           <span className="handle">

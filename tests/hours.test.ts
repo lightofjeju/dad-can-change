@@ -131,6 +131,9 @@ test("고른 날짜와 시각을 주소로 넘기고 잘못된 값은 버린다"
   const at = { date: sat, minute: 1380 };
   assert.equal(visitHash(at), "#result-2027-01-02-1380");
   assert.deepEqual(readVisit(visitHash(at)), at);
+  const mom = { ...at, mom: true as const };
+  assert.equal(visitHash(mom), "#result-2027-01-02-1380-mom");
+  assert.deepEqual(readVisit(visitHash(mom)), mom);
   assert.equal(visitText(at), "토요일 밤 11시");
   for (const hash of [
     "",

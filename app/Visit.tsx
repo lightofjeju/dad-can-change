@@ -18,6 +18,7 @@ import {
   type VisitAt,
 } from "@/lib/hours";
 import {
+  forMom,
   labels,
   mapUrl,
   primary,
@@ -288,22 +289,34 @@ export function Visit({
 }) {
   const [visit, setVisit] = useState<VisitAt>();
   // 갈 시각을 골라 왔으면 그때 여는 화장실을 먼저 보여 준다.
-  const usual = primary(p.rooms, p.name);
-  const men = [usual, ...p.rooms.filter((o) => o.id !== usual.id)].filter(
-    (o) => o.kind === "men",
+  // 엄마로 두드리다 왔으면 여자화장실 기록으로 같은 화면을 보여 준다.
+  const mom = !!visit?.mom;
+  const usable = (o: Room) => (mom ? forMom(o) : o.kind === "men");
+  const theirs = mom ? p.rooms.filter(forMom) : [];
+  const usual = primary(theirs.length ? theirs : p.rooms, p.name);
+  const mine = [usual, ...p.rooms.filter((o) => o.id !== usual.id)].filter(
+    usable,
   );
   const openAt = (o: Room) =>
     !!visit && isOpen(hours(o, visit.date), visit.minute);
   const r =
-    (visit && (men.find(openAt) ?? men.find((o) => !hours(o, visit.date)))) ??
+    (visit && (mine.find(openAt) ?? mine.find((o) => !hours(o, visit.date)))) ??
     usual;
-  const closed =
-    !!visit && r.kind === "men" && !!hours(r, visit.date) && !openAt(r);
-  const away = r.kind !== "men" || closed;
-  const spare = !away ? [] : (visit ? other.filter(openAt) : other).slice(0, 3);
-  const records = p.rooms.filter((o) => o.kind === "men" && o.id !== r.id);
+  const closed = !!visit && usable(r) && !!hours(r, visit.date) && !openAt(r);
+  const away = !usable(r) || closed;
+  // 대신 갈 곳은 남자화장실만 모아 두었으므로 엄마에게는 보여 주지 않는다.
+  const spare =
+    !away || mom ? [] : (visit ? other.filter(openAt) : other).slice(0, 3);
+  const records = p.rooms.filter((o) => usable(o) && o.id !== r.id);
   const first = spare[0];
-  const heading = closed ? visitText(visit!) + "에는 닫아요" : labels[r.kind];
+  const label = !mom
+    ? labels[r.kind]
+    : usable(r)
+      ? "여자화장실에 기록이 있어요"
+      : r.kind === "men"
+        ? "남자화장실에만 기록이 있어요"
+        : labels[r.kind];
+  const heading = closed ? visitText(visit!) + "에는 닫아요" : label;
   const basis = (o: Room) =>
     [
       "같은 도로",
@@ -364,7 +377,7 @@ export function Visit({
     const title = p.name + " · 아빠가 갈 곳";
     const value = [
       p.name,
-      labels[r.kind],
+      label,
       ...(closed ? [heading] : []),
       r.name,
       r.address,
@@ -429,7 +442,7 @@ export function Visit({
           <Icon name={saved ? "check" : "bookmark"} />
           {saved ? "담았어요" : "이번 주말에 담기"}
         </button>
-        {r.kind !== "men" && (
+        {!mom && r.kind !== "men" && (
           <button
             onClick={() =>
               copy(
@@ -492,7 +505,8 @@ export function Visit({
           <Door
             date={r.date}
             name={p.name}
-            kind={r.kind}
+            kind={!mom ? r.kind : usable(r) ? "men" : "none"}
+            room={mom ? "여자화장실" : undefined}
             open={open}
             toggle={toggle}
           />
@@ -517,6 +531,16 @@ export function Visit({
               <small>
                 <DatedText text={dateText} />
               </small>
+              {mom && (
+                <button
+                  className="link"
+                  onClick={() =>
+                    setVisit({ date: visit!.date, minute: visit!.minute })
+                  }
+                >
+                  아빠 기준으로 보기
+                </button>
+              )}
             </div>
             <div
               className="tools"
@@ -551,8 +575,14 @@ export function Visit({
               {away && !first && (
                 <div className="noAlternative">
                   <small>
-                    이 지역에서 {visit && visitText(visit) + "에 여는 "}대신 갈
-                    곳은 기록으로 확인하지 못했어요.
+                    {mom ? (
+                      "대신 갈 곳은 남자화장실 기록에서만 찾아요. 지도에서 유아휴게실을 찾아보세요."
+                    ) : (
+                      <>
+                        이 지역에서 {visit && visitText(visit) + "에 여는 "}대신
+                        갈 곳은 기록으로 확인하지 못했어요.
+                      </>
+                    )}
                   </small>
                   <a className="next" href={mapUrl(p.region + " 유아휴게실")}>
                     유아휴게실 길찾기

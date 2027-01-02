@@ -106,6 +106,8 @@ save("national", {
   total: raw.length,
   yes: installed.length,
   women: installed.filter((t) => t.DIAP_EXCHCON_PLC === "여자화장실").length,
+  mom: installed.filter((t) => t.DIAP_EXCHCON_PLC?.includes("여자화장실"))
+    .length,
   saturday: {
     total: saturday.length,
     closed: saturday.filter((intervals) => intervals?.length === 0).length,

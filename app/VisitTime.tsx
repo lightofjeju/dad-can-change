@@ -13,17 +13,37 @@ import {
   intervalText,
   weekendText,
 } from "@/lib/hours";
+import type { Kind } from "@/lib/core";
 import type { Standing } from "@/lib/own";
 
 const steps = Array.from({ length: 33 }, (_, i) => 420 + 30 * i);
 const days = ["지금", "토요일", "일요일"] as const;
 type Mode = (typeof days)[number];
+// 같은 문도 누가 두드리느냐에 따라 열리거나 닫혀 있다.
+export type Who = "dad" | "mom";
+export const people = {
+  dad: { name: "아빠", room: "남자화장실" },
+  mom: { name: "엄마", room: "여자화장실" },
+} as const;
+export const partner = (who: Who): Who => (who === "dad" ? "mom" : "dad");
 export type VisitRecord = Standing & {
-  state: Standing["kind"] | "untimed" | "closed";
+  // other는 상대가 쓰는 화장실에만 교환대 기록이 있다는 뜻이다.
+  state:
+    "open" | "untimed" | "closed" | "other" | "none" | "unknown" | "missing";
+  // 이 시각에 상대에게는 열리지 않는 문
+  alone?: boolean;
   schedule?: string;
 };
 
-export function useVisitTime(doors: Standing[]) {
+function roomsFor(door: Standing, who: Who) {
+  if (who === "mom") return door.moms ?? [];
+  if (door.kind !== "men") return [];
+  return door.rooms?.length
+    ? door.rooms
+    : [{ name: door.room, date: door.date, h: door.h, d: door.d }];
+}
+
+export function useVisitTime(doors: Standing[], who: Who) {
   const [now, setNow] = useState<Date | null>(null);
   const [mode, setMode] = useState<Mode>("토요일");
   const [picked, setPicked] = useState(600);
@@ -64,27 +84,36 @@ export function useVisitTime(doors: Standing[]) {
     ? `지금(${"일월화수목금토"[day]}요일 ${timeText(value)})`
     : mode + " " + timeText(value);
 
-  const { schedules, counts } = useMemo(() => {
-    const schedules = doors.map((door) => {
-      if (door.kind !== "men") return [];
-      const rooms = door.rooms?.length
-        ? door.rooms
-        : [{ name: door.room, date: door.date, h: door.h, d: door.d }];
-      return rooms.map((room) => ({ room, intervals: hours(room, when) }));
-    });
-    const counts = steps.map(
-      (step) =>
-        schedules.filter((list) =>
-          list.some(({ intervals }) => isOpen(intervals, step)),
-        ).length,
-    );
-    return { schedules, counts };
+  const schedules = useMemo(() => {
+    const read = (who: Who) =>
+      doors.map((door) =>
+        roomsFor(door, who).map((room) => ({
+          room,
+          intervals: hours(room, when),
+        })),
+      );
+    return { dad: read("dad"), mom: read("mom") };
   }, [doors, when]);
+  const openAt = (list: (typeof schedules)[Who][number], minute: number) =>
+    list.some(({ intervals }) => isOpen(intervals, minute));
+  const counts = useMemo(
+    () =>
+      steps.map(
+        (step) => schedules[who].filter((list) => openAt(list, step)).length,
+      ),
+    [schedules, who],
+  );
+  const theirs = schedules[partner(who)];
 
   // 한 곳이라도 열면 대답하고, 모두 닫는다고 확인될 때만 달을 그린다.
   const selected = doors.map((door, i): VisitRecord => {
-    if (door.kind !== "men") return { ...door, state: door.kind };
-    const list = schedules[i];
+    const list = schedules[who][i];
+    if (!list.length)
+      return {
+        ...door,
+        state:
+          door.kind === "men" || door.kind === "women" ? "other" : door.kind,
+      };
     const { room, intervals } =
       list.find(({ intervals }) => isOpen(intervals, value)) ??
       list.find(({ intervals }) => intervals === null) ??
@@ -93,7 +122,7 @@ export function useVisitTime(doors: Standing[]) {
       intervals === null
         ? "untimed"
         : isOpen(intervals, value)
-          ? "men"
+          ? "open"
           : "closed";
     const schedule =
       live && day !== 6 && day !== 0
@@ -106,11 +135,17 @@ export function useVisitTime(doors: Standing[]) {
       h: room.h,
       d: room.d,
       state,
+      alone:
+        state === "open" &&
+        theirs[i].every(
+          ({ intervals }) => intervals !== null && !isOpen(intervals, value),
+        ),
       schedule,
     };
   });
   const states = selected.map((door) => door.state);
-  const count = states.filter((kind) => kind === "men").length;
+  const count = states.filter((state) => state === "open").length;
+  const other = theirs.filter((list) => openAt(list, value)).length;
   function select(next: Mode) {
     if (next === "지금") setNow(new Date());
     setMode(next);
@@ -121,15 +156,20 @@ export function useVisitTime(doors: Standing[]) {
   }
   const answered = selected
     .filter(
-      (door): door is VisitRecord & { kind: "men" } => door.kind === "men",
+      (_, i): _ is VisitRecord & { kind: Kind } => schedules[who][i].length > 0,
     )
-    .sort((a, b) => Number(b.state === "men") - Number(a.state === "men"));
+    .sort((a, b) => Number(b.state === "open") - Number(a.state === "open"));
   return {
     states,
     selected,
     sliding,
     answered,
-    hash: visitHash({ date: when, minute: value }),
+    other,
+    hash: visitHash({
+      date: when,
+      minute: value,
+      ...(who === "mom" && { mom: true as const }),
+    }),
     control: { mode, label, value, count, counts, select, slide, setSliding },
   };
 }

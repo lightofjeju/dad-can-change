@@ -146,6 +146,39 @@ test("시설 색인은 토·일에 가장 오래 여는 남자화장실의 원�
   );
 });
 
+test("여자화장실 기록이 없거나 다른 화장실에 있으면 대표 화장실 이름을 엄마에게 쓰지 않는다", () => {
+  const record = (name: string, location: string) => ({
+    RSTRM_NM: name,
+    OPN_ATMY_GRP_CD: "1",
+    LCTN_LOTNO_ADDR: "경기도 성남시",
+    DIAP_EXCHCON_EN: "Y",
+    DIAP_EXCHCON_PLC: location,
+    DAT_CRTR_YMD: "2026-11-01",
+    OPN_HR: "상시",
+  });
+  const index = buildFacilities([
+    record("산책공원(정문)", "남자화장실"),
+    record("산책공원(후문)", "여자화장실"),
+    record("노을공원(정문)", "남자화장실"),
+    record("한빛 박물관", "여자화장실"),
+    record("아침공원(정문)", "남자화장실+여자화장실"),
+  ]);
+  const found = readAnswer(
+    "- 산책 공원\n- 노을공원\n- 한빛 박물관\n- 아침공원",
+    [],
+    index,
+  );
+  assert.deepEqual(
+    found.map((d) => [d.name, d.room, d.moms?.map((r) => r.name)]),
+    [
+      ["산책 공원", "산책공원(정문)", ["산책 공원"]],
+      ["노을공원", "노을공원(정문)", undefined],
+      ["한빛 박물관", "한빛 박물관", ["한빛 박물관"]],
+      ["아침공원", "아침공원(정문)", ["아침공원(정문)"]],
+    ],
+  );
+});
+
 test("전국 시군구를 담은 색인이 gzip 300KB 안에 들어간다", () => {
   const file = readFileSync("data/facilities.json");
   assert.ok(gzipSync(file).length < 300000);

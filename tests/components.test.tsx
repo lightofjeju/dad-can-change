@@ -15,7 +15,7 @@ import {
   references,
   saved,
 } from "../lib/catalog";
-import { classify } from "../lib/core";
+import { classify, forMom } from "../lib/core";
 import { hours, isOpen } from "../lib/hours";
 import { Shell, TownPicker } from "../app/Shell";
 import { Hall, Memo, Proof } from "../app/Doors";
@@ -407,6 +407,45 @@ test("밤에 닫는 곳을 누르면 그때 여는 남자화장실을 대신 보
     "남자화장실에 기록이 있어요",
   );
   assert.equal(result.querySelector(".nearest"), null);
+  w.history.replaceState(null, "", "/");
+});
+test("엄마로 두드리다 오면 여자화장실 기록을 보여 주고 남자화장실을 대신 권하지 않는다", () => {
+  const at = (name: string, minute: number) => {
+    cleanup();
+    w.history.replaceState(
+      null,
+      "",
+      "/p/" + encodeURIComponent(name) + `#result-2027-01-02-${minute}-mom`,
+    );
+    const ui = screen(name);
+    return { ui, result: ui.container.querySelector("#result")! };
+  };
+  const title = (result: Element) => result.querySelector("h2")!.textContent;
+  const { ui, result } = at("전주 한옥마을", 600);
+  assert.equal(title(result), "여자화장실에 기록이 있어요");
+  assert.equal(result.querySelector(".nearest"), null);
+  assert.doesNotMatch(result.textContent!, /관리기관에 보낼 문구/);
+  fireEvent.click(ui.getByText("아빠 기준으로 보기"));
+  assert.equal(title(result), "여자화장실에만 기록이 있어요");
+  assert.ok(result.querySelector(".nearest"));
+  assert.equal(ui.queryByText("아빠 기준으로 보기"), null);
+
+  const shut = places.find((p) => {
+    const list = p.rooms.filter(forMom).map((r) => hours(r, "2027-01-02"));
+    return list.length && list.every((h) => h !== null && !isOpen(h, 1380));
+  })!;
+  const night = at(shut.name, 1380).result;
+  assert.equal(title(night), "토요일 밤 11시에는 닫아요");
+  assert.equal(night.querySelector(".nearest"), null);
+  assert.match(night.textContent!, /유아휴게실 길찾기/);
+
+  const fathers = places.find(
+    (p) => classify(p.rooms) === "men" && !p.rooms.some(forMom),
+  )!;
+  assert.equal(
+    title(at(fathers.name, 600).result),
+    "남자화장실에만 기록이 있어요",
+  );
   w.history.replaceState(null, "", "/");
 });
 test("주말 바로가기는 문을 열고 길찾기와 전화 다음에 추천 근거를 둔다", (t) => {

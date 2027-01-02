@@ -99,6 +99,9 @@ export function room(t: Raw): Room {
         )?.[1] || "",
   };
 }
+// 엄마는 여자화장실에, 아빠는 남자화장실에 교환대 기록이 있어야 쓸 수 있다.
+export const forMom = (r: Pick<Room, "location">) =>
+  r.location.includes("여자화장실");
 // 화면용 한 건과 다시 조회할 원본 등록들을 함께 보관한다.
 export function mergeRooms(rooms: Room[]): Room[] {
   const groups = new Map<string, Room>();

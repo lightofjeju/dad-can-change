@@ -75,7 +75,7 @@
   border: 1px solid var(--ink);
   border-left: var(--s1) solid var(--teal);
 }
-.answerDoor[data-kind="untimed"] span {
+.answerDoor[data-state="untimed"] span {
   transform: rotateY(-52deg);
 }
 .answerGrid .answerDoor span svg,
@@ -84,10 +84,10 @@
   width: var(--fs20);
   height: var(--fs20);
 }
-.answerDoor[data-kind="untimed"] span svg {
+.answerDoor[data-state="untimed"] span svg {
   transform: scaleX(1.4);
 }
-.answerDoor[data-kind="untimed"] span::after {
+.answerDoor[data-state="untimed"] span::after {
   display: none;
 }
 @media (prefers-reduced-motion: no-preference) {

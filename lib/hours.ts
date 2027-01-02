@@ -215,13 +215,14 @@ export function weekendText(record: Opening, saturday = nextSaturday()) {
   return "토·일 " + sat;
 }
 // 첫 화면에서 고른 날짜와 시각을 장소 화면 주소 끝(#result-날짜-분)으로 넘긴다.
-export type VisitAt = { date: string; minute: number };
+// mom은 엄마로 두드리다 왔을 때만 붙는다.
+export type VisitAt = { date: string; minute: number; mom?: true };
 export const visitHash = (at?: VisitAt) =>
-  "#result" + (at ? `-${at.date}-${at.minute}` : "");
+  "#result" + (at ? `-${at.date}-${at.minute}${at.mom ? "-mom" : ""}` : "");
 export function readVisit(hash: string): VisitAt | undefined {
-  const m = hash.match(/^#result-(\d{4}-\d{2}-\d{2})-(\d{1,4})$/);
+  const m = hash.match(/^#result-(\d{4}-\d{2}-\d{2})-(\d{1,4})(-mom)?$/);
   if (!m || Number.isNaN(Date.parse(m[1])) || +m[2] >= 1440) return;
-  return { date: m[1], minute: +m[2] };
+  return { date: m[1], minute: +m[2], ...(m[3] && { mom: true as const }) };
 }
 export const visitText = ({ date, minute }: VisitAt) =>
   weekdays[new Date(date).getUTCDay()] + "요일 " + timeText(minute);

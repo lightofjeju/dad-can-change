@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { primary, room, type Raw, type Room } from "../lib/core";
+import { forMom, primary, room, type Raw, type Room } from "../lib/core";
 import { hours } from "../lib/hours";
 import type { Facility } from "../lib/own";
 import { buildTowns, weekend } from "./towns";
@@ -63,17 +63,20 @@ export function facilityName(raw: string) {
   return name;
 }
 
-// 시설당 한 건만 담으므로 자료를 받은 달에 토·일 합계가 가장 긴 남자화장실을 쓴다.
+// 시설당 한 건만 담으므로 자료를 받은 달에 토·일 합계가 가장 긴 곳을 쓴다.
+// 남자화장실 기록이 있으면 그중에서, 없으면 여자화장실 기록 중에서 고른다.
 function representative(rooms: Room[]) {
-  const men = rooms.filter((r) => r.kind === "men");
-  if (men.length < 2) return men[0] ?? primary(rooms);
-  const durations = men.map((r) => {
+  const usable = ["men", "women"]
+    .map((kind) => rooms.filter((r) => r.kind === kind))
+    .find((list) => list.length);
+  if (!usable || usable.length < 2) return usable?.[0] ?? primary(rooms);
+  const durations = usable.map((r) => {
     const spans = weekend.flatMap((date) => hours(r, date) ?? []);
     return spans.reduce((total, [start, end]) => total + end - start, 0);
   });
   const longest = Math.max(...durations);
   return primary(
-    men.filter((_, i) => durations[i] === longest),
+    usable.filter((_, i) => durations[i] === longest),
     "",
     weekend[0],
   );
@@ -111,13 +114,8 @@ export function buildFacilities(raw: Raw[]) {
     }
     for (const key of [...matches.keys()].sort()) {
       const group = matches.get(key)!;
-      const {
-        date,
-        kind,
-        name: source,
-        h = "",
-        d = "",
-      } = representative(group);
+      const chosen = representative(group);
+      const { date, kind, name: source, h = "", d = "" } = chosen;
       // 기존 기준일 번호가 밀리지 않도록 새 대표의 날짜는 끝에 추가한다.
       const latest = group.reduce(
         (last, r) => (r.kind === kind && r.date > last ? r.date : last),
@@ -126,10 +124,14 @@ export function buildFacilities(raw: Raw[]) {
       if (!dates.includes(latest)) dates.push(latest);
       const row: Facility = [key, town, dates.indexOf(latest), kind];
       if (latest !== date) changed.push({ row, date });
-      if (kind === "men") {
+      if (kind === "men" || kind === "women") {
         const pair = JSON.stringify([h, d]);
         if (!byTime.has(pair)) byTime.set(pair, times.push([h, d]) - 1);
-        row.push(source === key ? "" : source, byTime.get(pair)!);
+        // 여자화장실만 있는 곳은 시설 이름으로 안내해 색인을 작게 둔다.
+        const label = kind === "women" || source === key ? "" : source;
+        row.push(label, byTime.get(pair)!);
+        if (kind === "men" && !forMom(chosen))
+          row.push(group.some(forMom) ? 2 : 1);
       }
       rows.push(row);
     }

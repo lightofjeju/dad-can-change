@@ -8,6 +8,7 @@ import {
   primary,
   priority,
   mergeRooms,
+  forMom,
   type Referral,
   type Place,
   type Room,
@@ -25,9 +26,10 @@ export const lookup = new Map(
 export const firstPlace = lookup.get("전주 한옥마을")!;
 export function wallRecord(p: Place) {
   const r = primary(p.rooms, p.name);
-  const rooms = [r, ...p.rooms.filter((o) => o !== r)]
-    .filter((o) => o.kind === "men")
-    .map(({ name, date, h, d }) => ({ name, date, h, d }));
+  const ordered = [r, ...p.rooms.filter((o) => o !== r)];
+  const brief = ({ name, date, h, d }: Room) => ({ name, date, h, d });
+  const rooms = ordered.filter((o) => o.kind === "men").map(brief);
+  const moms = ordered.filter(forMom).map(brief);
   return {
     name: p.name,
     region: p.region,
@@ -35,6 +37,7 @@ export function wallRecord(p: Place) {
     date: r.date,
     kind: r.kind,
     rooms,
+    moms,
   };
 }
 export function references(p: Place, rows: Question[]) {

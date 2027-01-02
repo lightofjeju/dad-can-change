@@ -8,20 +8,28 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { labels, mapUrl, pathFor, type Kind } from "@/lib/core";
+import { mapUrl, pathFor, type Kind } from "@/lib/core";
 import type { Standing } from "@/lib/own";
 import { KnockSound, playKnock } from "./KnockSound";
 import { SourceLine } from "./PlaceSource";
 import { Context } from "./Shell";
 import { Icon } from "./icons";
 import { usePhoneKnock } from "./usePhoneKnock";
-import { useVisitTime, VisitTime, type VisitRecord } from "./VisitTime";
+import {
+  partner,
+  people,
+  useVisitTime,
+  VisitTime,
+  type VisitRecord,
+  type Who,
+} from "./VisitTime";
 
 export type Answer = Standing & { kind: Kind };
 type Props = {
   doors: ReturnType<typeof useVisitTime>["answered"];
   slug: string;
   hash: string;
+  who: Who;
 };
 function Mark({ kind }: { kind: "closed" | "untimed" }) {
   return (
@@ -47,36 +55,46 @@ function Mark({ kind }: { kind: "closed" | "untimed" }) {
   );
 }
 const marks = {
-  men: null,
+  open: null,
   closed: <Mark kind="closed" />,
   untimed: <Mark kind="untimed" />,
-  women: "여",
+  other: null,
   none: "–",
   unknown: "?",
   missing: "…",
 };
-const legend = {
-  men: "열림",
+const legend: Partial<Record<keyof typeof marks, string>> = {
+  open: "열림",
   closed: "이 시각에 닫음",
   untimed: "여는 시간 모름",
-  women: "여자화장실에만 기록",
   none: "설치 기록 없음",
   unknown: "위치 미기재",
   missing: "공중화장실 자료에서 못 찾음",
 };
-export const doorLabels = {
-  ...labels,
-  closed: "남자화장실에 기록이 있지만 이 시각에는 닫아요",
-  untimed: "남자화장실에 기록이 있지만 여는 시간을 알 수 없어요",
-  missing: "공중화장실 자료에서 못 찾았어요",
-};
+export const missingLabel = "공중화장실 자료에서 못 찾았어요";
+export function doorLabel({ state, alone }: VisitRecord, who: Who) {
+  const { room } = people[who];
+  const other = people[partner(who)];
+  return {
+    open:
+      room +
+      "에 기록이 있어요" +
+      (alone ? ` · ${other.name}에게는 안 열려요` : ""),
+    closed: room + "에 기록이 있지만 이 시각에는 닫아요",
+    untimed: room + "에 기록이 있지만 여는 시간을 알 수 없어요",
+    other: other.room + "에만 기록이 있어요",
+    none: "교환대 기록이 없어요",
+    unknown: "교환대가 있다는 기록은 있지만 어느 화장실인지 적혀 있지 않아요",
+    missing: missingLabel,
+  }[state];
+}
 const firstPage = 5;
 // 이만큼까지는 문을 크게 세우고 장소 이름을 붙인다.
 const named = 12;
 const immediate = () =>
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-function Results({ doors, slug, hash }: Props) {
+function Results({ doors, slug, hash, who }: Props) {
   const { list, save } = useContext(Context);
   const [region, setRegion] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -88,7 +106,7 @@ function Results({ doors, slug, hash }: Props) {
     <div className="answerResults">
       <div className="answerFilter">
         <h2 id="answered" tabIndex={-1}>
-          남자화장실에 기록이 있는 {items.length}곳
+          {people[who].room}에 기록이 있는 {items.length}곳
         </h2>
         {regions.length > 1 && (
           <select
@@ -123,7 +141,17 @@ function Results({ doors, slug, hash }: Props) {
               return (
                 <li key={d.name}>
                   <a href={pathFor(d.name) + hash}>{d.name}</a>
-                  {d.state === "closed" ? (
+                  {d.state === "closed" && who === "mom" ? (
+                    <a
+                      className="answerMap"
+                      aria-label={d.name + " 유아휴게실 찾기"}
+                      href={mapUrl(d.name + " 유아휴게실")}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      유아휴게실
+                    </a>
+                  ) : d.state === "closed" ? (
                     <a
                       className="answerMap"
                       aria-label={d.name + " 대신 갈 곳"}
@@ -146,6 +174,7 @@ function Results({ doors, slug, hash }: Props) {
                   <div className="answerHours">
                     {d.state === "closed" && "이 시각에 닫음 · "}
                     {d.schedule}
+                    {who === "mom" && d.alone && " · 아빠에게는 안 열려요"}
                   </div>
                   <small>
                     {d.region} · 기준일 <time dateTime={d.date}>{d.date}</time>
@@ -196,14 +225,18 @@ export function AnswerWall({
     done: boolean,
     selected: VisitRecord[],
     hash: string,
+    who: Who,
   ) => ReactNode;
 }) {
   const [phase, setPhase] = useState<"ready" | "wave" | "opening" | "done">(
     "ready",
   );
+  // 아빠가 먼저 두드리고, 문이 열리면 엄마로 바꿔 같은 문을 다시 두드린다.
+  const [who, setWho] = useState<Who>("dad");
   const button = useRef<HTMLButtonElement>(null);
-  const { states, selected, answered, sliding, hash, control } =
-    useVisitTime(doors);
+  const { states, selected, answered, other, sliding, hash, control } =
+    useVisitTime(doors, who);
+  const alone = selected.filter((d) => d.alone).length;
   const { count, label } = control;
   const closed = states.filter((kind) => kind === "closed").length;
   const untimed = states.filter((kind) => kind === "untimed").length;
@@ -215,20 +248,20 @@ export function AnswerWall({
   const hasRecords = answered.length > 0;
   const revealing = phase === "opening" || phase === "done";
   const busy = phase === "wave" || phase === "opening";
-  function knock() {
+  function knock(next = who) {
     if (busy) return;
+    setWho(next);
     playKnock();
     if (immediate()) {
       setPhase("done");
-      navigator.vibrate?.(hasReply ? [40, 90, 40] : [220]);
+      const reply = next === who ? hasReply : other > 0;
+      navigator.vibrate?.(reply ? [40, 90, 40] : [220]);
       return;
     }
     setPhase("wave");
   }
-  const phone = usePhoneKnock(
-    button,
-    phase === "ready" && !!doors.length,
-    knock,
+  const phone = usePhoneKnock(button, phase === "ready" && !!doors.length, () =>
+    knock(),
   );
   useEffect(() => {
     if (phase !== "wave") return;
@@ -265,23 +298,30 @@ export function AnswerWall({
         {phase === "done" ? (
           <>
             <strong>
-              {label}, {doors.length}곳 중 {count}곳이 대답해요
+              {label}, {people[who].name}에게 {count}곳이 대답해요
             </strong>{" "}
             {!hasRecords
-              ? "남자화장실에 교환대 기록이 있는 곳이 없어요."
-              : closed
-                ? `교환대 기록이 있는 ${answered.length}곳 중 ${closed}곳은 이때 닫아요.`
-                : "열린 곳은 남자화장실에 교환대 기록이 있어요."}
-            {untimed > 0 && ` ${untimed}곳은 여는 시간을 알 수 없어요.`}
+              ? `${people[who].room}에 교환대 기록이 있는 곳이 없어요.`
+              : who === "mom" && alone
+                ? `주황 문 ${alone}곳은 아빠에게 안 열려요.` +
+                  (closed ? ` ${closed}곳은 이때 닫아요.` : "")
+                : closed
+                  ? `교환대 기록이 있는 ${answered.length}곳 중 ${closed}곳은 이때 닫아요.`
+                  : `열린 곳은 ${people[who].room}에 교환대 기록이 있어요.`}
+            {untimed > 0 &&
+              !(who === "mom" && alone) &&
+              ` ${untimed}곳은 여는 시간을 알 수 없어요.`}
             {missing > 0 &&
               ` ${missing}곳은 공중화장실 자료에서 못 찾았어요. 교환대가 있는지는 알 수 없어요.`}
           </>
         ) : (
           <>
             <strong>
-              {phase === "ready" ? label + "에 두드려 보세요" : "똑똑…"}
+              {phase === "ready"
+                ? label + "에 두드려 보세요"
+                : people[who].name + "가 똑똑…"}
             </strong>
-            남자화장실 교환대가 그 시각에 열려 있으면 문이 열려요.
+            {people[who].room} 교환대가 그 시각에 열려 있으면 문이 열려요.
           </>
         )}
       </div>
@@ -289,9 +329,9 @@ export function AnswerWall({
       <div className="answerStage">
         <div className="answerActions">
           <KnockSound />
-          {phase === "done" && !immediate() && (
-            <button className="answerAgain" onClick={knock}>
-              다시
+          {phase === "done" && (
+            <button className="answerAgain" onClick={() => knock(partner(who))}>
+              {people[partner(who)].name}가 두드리면?
             </button>
           )}
           {phase === "done" ? (
@@ -302,7 +342,7 @@ export function AnswerWall({
               {ownRecords
                 ? "장소별 결과 보기"
                 : hasRecords
-                  ? `기록이 있는 ${answered.length}곳 보기`
+                  ? `${answered.length}곳 보기`
                   : "우리 동네에서 찾기"}
             </a>
           ) : (
@@ -310,7 +350,7 @@ export function AnswerWall({
               ref={button}
               className="answerKnock"
               aria-disabled={busy}
-              onClick={knock}
+              onClick={() => knock()}
             >
               똑똑 두드리기
             </button>
@@ -323,7 +363,7 @@ export function AnswerWall({
           }
         >
           {selected.map((d, i) => {
-            const kind = states[i];
+            const state = states[i];
             const position = i / Math.max(1, doors.length - 1);
             return (
               <a
@@ -337,13 +377,16 @@ export function AnswerWall({
                   d.name +
                   (revealing
                     ? " · " +
-                      doorLabels[kind] +
+                      doorLabel(d, who) +
                       (d.date ? " · 기준일 " + d.date : "")
                     : " 문")
                 }
                 title={d.name}
                 className="answerDoor"
-                data-kind={revealing ? kind : undefined}
+                data-state={revealing ? state : undefined}
+                data-alone={
+                  (revealing && who === "mom" && d.alone) || undefined
+                }
                 style={
                   {
                     "--wave": Math.round(position * 360) + "ms",
@@ -351,7 +394,7 @@ export function AnswerWall({
                   } as CSSProperties
                 }
               >
-                {revealing && kind === "men" && (
+                {revealing && state === "open" && (
                   <svg
                     viewBox="0 0 32 36"
                     width="32"
@@ -366,7 +409,13 @@ export function AnswerWall({
                     <path d="M13 16h7l3-6 4 3M4 17v4h24v-4M8 22v7m16-7v7" />
                   </svg>
                 )}
-                <span aria-hidden="true">{revealing ? marks[kind] : null}</span>
+                <span aria-hidden="true">
+                  {!revealing
+                    ? null
+                    : state === "other"
+                      ? people[partner(who)].room[0]
+                      : marks[state]}
+                </span>
                 {doors.length <= named && <b>{d.name}</b>}
               </a>
             );
@@ -389,7 +438,16 @@ export function AnswerWall({
               {keys.map((kind, i) => (
                 <span key={kind}>
                   {i > 0 && " · "}
-                  <b aria-hidden="true">{marks[kind]}</b> {legend[kind]}
+                  {kind === "other" ? (
+                    <>
+                      <b aria-hidden="true">{people[partner(who)].room[0]}</b>{" "}
+                      {people[partner(who)].room}에만 기록
+                    </>
+                  ) : (
+                    <>
+                      <b aria-hidden="true">{marks[kind]}</b> {legend[kind]}
+                    </>
+                  )}
                 </span>
               ))}
             </p>
@@ -398,11 +456,17 @@ export function AnswerWall({
             실제 설치 여부와 여는 시간은 등록 기록과 다를 수 있어요.
           </small>
           {hasRecords && !ownRecords && (
-            <Results doors={answered} slug={slug} hash={hash} />
+            <Results
+              key={who}
+              doors={answered}
+              slug={slug}
+              hash={hash}
+              who={who}
+            />
           )}
         </>
       )}
-      {ownRecords?.(phase === "done", selected, hash)}
+      {ownRecords?.(phase === "done", selected, hash, who)}
     </div>
   );
 }

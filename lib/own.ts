@@ -2,12 +2,15 @@ import { forms, type Kind, type Room } from "./core";
 import { regions } from "./answer-regions";
 import { recommendations } from "./recommendations";
 
+type RoomRecord = Pick<Room, "name" | "date" | "h" | "d">;
 export type Standing = Pick<Room, "h" | "d"> & {
   name: string;
   region: string;
   week: string;
   room: string;
-  rooms?: Pick<Room, "name" | "date" | "h" | "d">[];
+  rooms?: RoomRecord[];
+  // 엄마가 쓸 수 있는 곳. 여자화장실에 교환대 기록이 있는 화장실이다.
+  moms?: RoomRecord[];
   date: string;
   kind: Kind | "missing";
   slug?: string;
@@ -22,6 +25,9 @@ export type Facility = [
   kind: Kind,
   room?: string,
   hours?: number,
+  // 대표 화장실에 여자화장실 기록이 없을 때만 적는다.
+  // 시설 전체에 없으면 1, 같은 시설의 다른 화장실에 있으면 2
+  mothers?: 1 | 2,
 ];
 export type FacilityIndex = {
   towns: string[];
@@ -92,19 +98,23 @@ export function readAnswer(
   });
   const wanted = new Set(requested.map((r) => r.label));
   const facilities = new Map<string, Map<string, Standing>>();
-  for (const [n, i, j, kind, source, slot] of rows) {
+  for (const [n, i, j, kind, source, slot, mothers] of rows) {
     if (!wanted.has(n)) continue;
     if (!facilities.has(n)) facilities.set(n, new Map());
     const [h, d] = (slot === undefined ? undefined : index.hours?.[slot]) ?? [];
+    const room = source || n;
+    const date = dates[j];
+    const time = { ...(h && { h }), ...(d && { d }) };
+    const mother = kind === "women" || (kind === "men" && mothers !== 1);
     facilities.get(n)!.set(towns[i], {
       name: n,
-      room: source || n,
-      ...(h && { h }),
-      ...(d && { d }),
+      room,
+      ...time,
       week: "",
-      date: dates[j],
+      date,
       kind,
       region: towns[i],
+      ...(mother && { moms: [{ name: mothers ? n : room, date, ...time }] }),
     });
   }
   const unique = new Map<string, Standing>();
@@ -126,6 +136,7 @@ export function readAnswer(
               h: facility.h,
               d: facility.d,
               rooms: undefined,
+              moms: d.moms?.length ? d.moms : facility.moms,
             }
           : d,
       );
@@ -141,7 +152,15 @@ export function readAnswer(
     const door: Standing = match?.slug
       ? match
       : match
-        ? { ...match, name, room: match.kind === "men" ? match.room : name }
+        ? {
+            ...match,
+            name,
+            room: match.kind === "men" ? match.room : name,
+            // 색인용 이름은 띄어쓰기가 없어 답에 적힌 이름으로 보여 준다.
+            moms: match.moms?.map((r) =>
+              r.name === match.name ? { ...r, name } : r,
+            ),
+          }
         : {
             name,
             region,

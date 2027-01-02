@@ -2,24 +2,33 @@
 
 import { useContext, useRef, useState } from "react";
 import { mapUrl, pathFor, townPath } from "@/lib/core";
-import type { VisitRecord } from "./VisitTime";
+import type { VisitRecord, Who } from "./VisitTime";
 import { readAnswer, type Standing } from "@/lib/own";
-import { AnswerWall, doorLabels, type Answer } from "./AnswerWall";
+import { AnswerWall, doorLabel, missingLabel, type Answer } from "./AnswerWall";
 import { Icon } from "./icons";
 import { SourceLine } from "./PlaceSource";
 import { Context, TownPicker } from "./Shell";
 
 export type OwnDoor = Answer & { aliases: string[]; slug: string };
-function RecordDetail({ door, hash }: { door: VisitRecord; hash: string }) {
+function RecordDetail({
+  door,
+  hash,
+  who,
+}: {
+  door: VisitRecord;
+  hash: string;
+  who: Who;
+}) {
   const { name, kind, region, slug, date, week, room, several } = door;
   const { list, save } = useContext(Context);
+  const usable = ["open", "closed", "untimed"].includes(door.state);
   if (kind === "missing")
     return (
       <>
         <strong>
           {several
             ? "같은 이름이 여러 곳에 있어 고르지 못했어요"
-            : doorLabels.missing}
+            : missingLabel}
         </strong>
         <div className="ownLinks">
           <a
@@ -36,14 +45,14 @@ function RecordDetail({ door, hash }: { door: VisitRecord; hash: string }) {
     );
   return (
     <>
-      <strong>{doorLabels[door.state]}</strong>
+      <strong>{doorLabel(door, who)}</strong>
       {room && room !== name && <div>{room}</div>}
       {door.schedule && <div>{door.schedule}</div>}
       <small>
         {region} · 행정안전부 기준일 <time>{date}</time>
       </small>
       {slug && <SourceLine name={name} slug={slug} week={week} />}
-      {kind === "men" && (
+      {usable && (
         <div className="ownLinks">
           <a
             href={mapUrl(
@@ -55,7 +64,17 @@ function RecordDetail({ door, hash }: { door: VisitRecord; hash: string }) {
           >
             길찾기
           </a>
-          {slug && door.state === "closed" && (
+          {who === "mom" && door.state === "closed" && (
+            <a
+              href={mapUrl(name + " 유아휴게실")}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={name + " 유아휴게실 찾기"}
+            >
+              유아휴게실 찾기
+            </a>
+          )}
+          {who === "dad" && slug && door.state === "closed" && (
             <a href={pathFor(name) + hash} aria-label={name + " 대신 갈 곳"}>
               대신 갈 곳
             </a>
@@ -72,11 +91,14 @@ function RecordDetail({ door, hash }: { door: VisitRecord; hash: string }) {
           )}
         </div>
       )}
-      {(kind !== "men" || door.state === "closed") && !slug && region && (
-        <div className="ownLinks">
-          <a href={townPath(region)}>{region} 문 두드리기</a>
-        </div>
-      )}
+      {who === "dad" &&
+        (!usable || door.state === "closed") &&
+        !slug &&
+        region && (
+          <div className="ownLinks">
+            <a href={townPath(region)}>{region} 문 두드리기</a>
+          </div>
+        )}
     </>
   );
 }
@@ -153,7 +175,7 @@ export function OwnAnswer({ doors }: { doors: OwnDoor[] }) {
         <AnswerWall
           doors={result}
           slug=""
-          ownRecords={(done, selected, hash) => (
+          ownRecords={(done, selected, hash, who) => (
             <div className="answerResults">
               <h2 id="answered" tabIndex={-1}>
                 {done ? "장소별 결과" : "답에서 찾은 장소"} {result.length}곳
@@ -184,7 +206,9 @@ export function OwnAnswer({ doors }: { doors: OwnDoor[] }) {
                         빼기
                       </button>
                     </div>
-                    {done && <RecordDetail door={selected[i]} hash={hash} />}
+                    {done && (
+                      <RecordDetail door={selected[i]} hash={hash} who={who} />
+                    )}
                   </li>
                 ))}
               </ul>

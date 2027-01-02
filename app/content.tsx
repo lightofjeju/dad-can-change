@@ -19,6 +19,7 @@ import {
   aggregate,
   classify,
   compact,
+  forMom,
   labels,
   mapUrl,
   pathFor,
@@ -294,6 +295,17 @@ export async function Destination({
     );
   const checked = places.filter((p) => references(p, rows).length);
   const men = checked.filter((p) => classify(p.rooms) === "men").length;
+  const mom = checked.filter((p) => p.rooms.some(forMom)).length;
+  // AI가 자주 추천했는데 여자화장실에만 교환대 기록이 있는 곳
+  const momOnly = checked
+    .filter((p) => classify(p.rooms) === "women")
+    .map((p) => ({
+      ...evidence(p, rows),
+      name: p.name,
+      room: primary(p.rooms, p.name),
+    }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 5);
   const choices = regions
     .filter((r) => r !== place.region)
     .map((r) =>
@@ -348,32 +360,67 @@ export async function Destination({
           {checked.length}곳 중 {checked.length - men}곳은 남자화장실에 교환대
           기록이 없어요
         </p>
-        <figure>
-          <figcaption>
-            교환대가 있어도 밤에는 닫는 곳이 많아요. 전국에서 교환대 기록이 있는
-            남자화장실 {night.total.toLocaleString("ko-KR")}곳 중 토요일 오후
-            3시에 연다고 적힌 곳은 {night.open[30].toLocaleString("ko-KR")}곳,
-            밤 10시에는 {night.open[44].toLocaleString("ko-KR")}곳이에요.
-          </figcaption>
-          <div className="nightBars" aria-hidden="true">
-            {night.open.map((n, i) => (
+        <div className="pairBars">
+          {(
+            [
+              ["엄마", "여자화장실", mom],
+              ["아빠", "남자화장실", men],
+            ] as const
+          ).map(([person, room, n]) => (
+            <div key={person}>
+              <span>
+                <b>{person}</b> {room} <strong>{n}곳</strong>
+              </span>
               <i
-                key={i}
-                data-mark={
-                  i === 30 ? "오후 3시" : i === 44 ? "밤 10시" : undefined
-                }
-                style={{ height: (n / night.total) * 100 + "%" }}
+                aria-hidden="true"
+                style={{ width: (n / checked.length) * 100 + "%" }}
               />
-            ))}
-          </div>
-          <div className="nightScale" aria-hidden="true">
-            <span>0시</span>
-            <span>6시</span>
-            <span>12시</span>
-            <span>18시</span>
-            <span>24시</span>
-          </div>
-        </figure>
+            </div>
+          ))}
+        </div>
+        <h3>자주 추천했지만 여자화장실에만 기록된 곳</h3>
+        <ul className="momOnly">
+          {momOnly.map(({ name, room, total, slug, week }) => (
+            <li key={name}>
+              <a href={pathFor(name)}>{name}</a>
+              <strong>추천한 답 {total}편</strong>
+              <small>
+                {room.name} · 행정안전부 기준일 <time>{room.date}</time>
+              </small>
+              <SourceLine name={name} slug={slug} week={week} />
+            </li>
+          ))}
+        </ul>
+        <details>
+          <summary>밤에는 몇 곳이나 열려 있을까요?</summary>
+          <figure>
+            <figcaption>
+              교환대가 있어도 밤에는 닫는 곳이 많아요. 전국에서 교환대 기록이
+              있는 남자화장실 {night.total.toLocaleString("ko-KR")}곳 중 토요일
+              오후 3시에 연다고 적힌 곳은{" "}
+              {night.open[30].toLocaleString("ko-KR")}곳, 밤 10시에는{" "}
+              {night.open[44].toLocaleString("ko-KR")}곳이에요.
+            </figcaption>
+            <div className="nightBars" aria-hidden="true">
+              {night.open.map((n, i) => (
+                <i
+                  key={i}
+                  data-mark={
+                    i === 30 ? "오후 3시" : i === 44 ? "밤 10시" : undefined
+                  }
+                  style={{ height: (n / night.total) * 100 + "%" }}
+                />
+              ))}
+            </div>
+            <div className="nightScale" aria-hidden="true">
+              <span>0시</span>
+              <span>6시</span>
+              <span>12시</span>
+              <span>18시</span>
+              <span>24시</span>
+            </div>
+          </figure>
+        </details>
         <small>
           행정안전부 등록 기록 · <time>{national.received}</time>에 받은 자료
           {dates.length > 0 && (

@@ -8,7 +8,7 @@ export async function GET(_: Request, { params }: Params) {
   const { kind, slug } = await params;
   const { title, place, town } = await info(kind, slug);
   const key = decodeURIComponent(slug);
-  if(town) return townImage(town);
+  if (town) return townImage(town);
   if (place) return shareImage(title, place);
   if (kind === "home") {
     const p = firstPlace;

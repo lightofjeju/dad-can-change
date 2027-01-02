@@ -124,7 +124,7 @@
   border-radius: 50%;
   background: var(--yellow);
 }
-.answerDoor:not([data-kind]) span::before {
+.answerDoor:not([data-state]) span::before {
   content: "";
   width: 42%;
   height: var(--s1);
@@ -139,35 +139,39 @@
 }
 /* 대답한 곳만 안에 불이 켜지고 문이 비스듬히 열린 채 남는다.
    대답이 없는 문은 모두 같은 색으로 닫혀 있어 한눈에 갈린다. */
-.answerDoor[data-kind="men"] {
+.answerDoor[data-state="open"] {
   color: var(--ink);
 }
-.answerDoor[data-kind="men"]::before {
+.answerDoor[data-state="open"]::before {
   background: var(--yellow);
   border-color: var(--ink);
 }
-.answerDoor[data-kind="men"] svg {
+/* 엄마에게만 열린 문은 안쪽 불빛이 주황색이다. */
+.answerDoor[data-alone]::before {
+  background: var(--coral);
+}
+.answerDoor[data-state="open"] svg {
   position: absolute;
   right: 10%;
   bottom: 8%;
   width: 66%;
   height: auto;
 }
-.answerDoor[data-kind="men"] span {
+.answerDoor[data-state="open"] span {
   transform: rotateY(-72deg);
 }
-.answerDoor[data-kind]:not([data-kind="men"]) span {
+.answerDoor[data-state]:not([data-state="open"]) span {
   background: var(--muted);
   border-color: var(--muted);
 }
-.answerDoor[data-kind]:not([data-kind="men"]) span::after {
+.answerDoor[data-state]:not([data-state="open"]) span::after {
   background: var(--line);
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-phase="wave"] .answerDoor span {
     animation: answerKnock 250ms var(--wave) ease-in-out;
   }
-  [data-phase="opening"] .answerDoor[data-kind="men"] span {
+  [data-phase="opening"] .answerDoor[data-state="open"] span {
     animation: answerOpen 320ms var(--reply) ease-out backwards;
   }
 }
@@ -217,8 +221,10 @@ a.answerKnock {
   min-height: 52px;
   padding-inline: var(--s3);
   color: var(--teal);
-  border: 1px solid;
+  border: 2px solid;
   border-radius: var(--s3);
+  font-weight: 700;
+  white-space: nowrap;
 }
 #answered {
   scroll-margin-top: 72px;
@@ -295,6 +301,55 @@ a.answerKnock {
   text-decoration-color: var(--yellow);
   text-decoration-thickness: var(--s2);
   text-underline-offset: var(--s1);
+}
+/* 같은 장소들을 엄마와 아빠가 쓸 수 있는 곳으로 나눠 길이로 견준다. */
+.pairBars {
+  display: grid;
+  gap: var(--s3);
+  margin-block: var(--s4);
+}
+.pairBars span {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.pairBars strong {
+  margin-left: auto;
+  font-size: var(--fs24);
+}
+.pairBars i {
+  display: block;
+  height: var(--s4);
+  background: var(--coral);
+  border: 2px solid var(--ink);
+}
+.pairBars div + div i {
+  background: var(--yellow);
+}
+.momOnly {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.momOnly li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--s2);
+  border-top: 1px solid var(--line);
+  padding-block: var(--s2);
+}
+.momOnly li > a {
+  justify-content: start;
+  color: var(--teal);
+  font-size: var(--fs18);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: var(--s1);
+}
+.momOnly small,
+.momOnly .sourceLine {
+  grid-column: 1/-1;
 }
 .answerTotal figure {
   margin: var(--s4) 0;
@@ -528,15 +583,15 @@ a.answerKnock {
 .ownLinks .answerSave {
   padding-inline: var(--s3);
 }
-.ownResult .answerDoor[data-kind="missing"] span {
+.ownResult .answerDoor[data-state="missing"] span {
   background: var(--paper);
   color: var(--ink);
   border-style: dashed;
 }
-.ownResult .answerDoor[data-kind="missing"]::before {
+.ownResult .answerDoor[data-state="missing"]::before {
   border-color: transparent;
 }
-.ownResult .answerDoor[data-kind="missing"] span::after {
+.ownResult .answerDoor[data-state="missing"] span::after {
   background: var(--muted);
 }
 @media (max-width: 720px) {

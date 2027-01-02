@@ -58,6 +58,8 @@ test("네 주 원문과 관리번호 대조", () => {
     total: 53780,
     yes: 9834,
     women: 5752,
+    // 남녀 모두에 있는 곳을 포함해 여자화장실에 기록이 있는 곳
+    mom: 9583,
     received: "2026-12-31",
   });
   assert.equal(saturday.total, 4057);

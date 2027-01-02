@@ -324,12 +324,12 @@ test("받은 AI 답을 붙여 넣어 두드리고, 대답한 곳을 목록에서
   );
   await page.getByRole("button", { name: "똑똑 두드리기" }).tap();
   await expect(page.locator(".answerStatus")).toContainText(
-    "3곳 중 1곳이 대답해요",
+    "아빠에게 1곳이 대답해요",
   );
   await page.getByRole("button", { name: "에버랜드 문 빼기" }).tap();
   await expect(page.locator(".answerDoor")).toHaveCount(2);
   await expect(page.locator(".answerStatus")).toContainText(
-    "2곳 중 1곳이 대답해요",
+    "아빠에게 1곳이 대답해요",
   );
   await page.getByRole("button", { name: "서울숲 이번 주말에 담기" }).tap();
   await expect(page.getByRole("button", { name: "이번 주말 1" })).toBeVisible();
@@ -349,7 +349,7 @@ test("밤에 닫는 문을 누르면 그때 여는 남자화장실로 이어진�
   await page.goto("/");
   await page.getByRole("button", { name: "똑똑 두드리기" }).click();
   await page.getByRole("slider", { name: "갈 시각" }).fill("1380");
-  const shut = page.locator('.answerDoor[data-kind="closed"]');
+  const shut = page.locator('.answerDoor[data-state="closed"]');
   await expect(shut).toHaveCount(8);
   await shut.first().click();
   const result = page.locator("#result");
